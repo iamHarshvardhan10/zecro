@@ -1,0 +1,78 @@
+"use client";
+
+import {
+  BellRing,
+  CalendarDays,
+  CreditCard,
+  FileWarning,
+  Hash,
+  Mail,
+  MessageSquare,
+  PackageX,
+  Zap,
+} from "lucide-react";
+
+import { SectionCard } from "@/components/dashboard/common/SectionCard";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+import { BillingSettings } from "./BillingSettings";
+import { CompanySettings } from "./CompanySettings";
+import { TeamSettings } from "./TeamSettings";
+import { ToggleList, type ToggleItem } from "./ToggleList";
+
+const NOTIFICATION_TOGGLES: ToggleItem[] = [
+  { id: "overdue", label: "Overdue invoices", description: "Email me when an invoice becomes overdue", icon: FileWarning, defaultOn: true },
+  { id: "deals", label: "Deal updates", description: "Notify me when a deal changes stage", icon: BellRing, defaultOn: true },
+  { id: "stock", label: "Low stock alerts", description: "Alert when a product drops below its reorder level", icon: PackageX, defaultOn: true },
+  { id: "digest", label: "Weekly digest", description: "A Monday summary of revenue, tasks and pipeline", icon: Mail },
+];
+
+const INTEGRATION_TOGGLES: ToggleItem[] = [
+  { id: "slack", label: "Slack", description: "Post deal and invoice updates to a channel", icon: Hash, defaultOn: true },
+  { id: "gcal", label: "Google Calendar", description: "Two-way sync for meetings and site visits", icon: CalendarDays, defaultOn: true },
+  { id: "stripe", label: "Stripe", description: "Accept card payments on invoices", icon: CreditCard },
+  { id: "zapier", label: "Zapier", description: "Connect 5,000+ apps with automations", icon: Zap },
+  { id: "sms", label: "SMS reminders", description: "Text clients before appointments", icon: MessageSquare },
+];
+
+const TABS = [
+  { value: "general", label: "General" },
+  { value: "team", label: "Team & roles" },
+  { value: "notifications", label: "Notifications" },
+  { value: "integrations", label: "Integrations" },
+  { value: "billing", label: "Billing" },
+];
+
+export function SettingsView() {
+  return (
+    <Tabs defaultValue="general" className="gap-6">
+      <TabsList className="h-auto! flex-wrap">
+        {TABS.map((tab) => (
+          <TabsTrigger key={tab.value} value={tab.value} className="flex-none px-3">
+            {tab.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+
+      <TabsContent value="general">
+        <CompanySettings />
+      </TabsContent>
+      <TabsContent value="team">
+        <TeamSettings />
+      </TabsContent>
+      <TabsContent value="notifications">
+        <SectionCard title="Notifications" description="Choose what you hear about">
+          <ToggleList items={NOTIFICATION_TOGGLES} />
+        </SectionCard>
+      </TabsContent>
+      <TabsContent value="integrations">
+        <SectionCard title="Integrations" description="Connect the tools your team already uses">
+          <ToggleList items={INTEGRATION_TOGGLES} />
+        </SectionCard>
+      </TabsContent>
+      <TabsContent value="billing">
+        <BillingSettings />
+      </TabsContent>
+    </Tabs>
+  );
+}

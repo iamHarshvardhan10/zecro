@@ -1,0 +1,70 @@
+import {
+  BarChart3,
+  Boxes,
+  CalendarDays,
+  Contact,
+  FileText,
+  FolderKanban,
+  LayoutDashboard,
+  ListChecks,
+  Receipt,
+  Settings,
+  UsersRound,
+  Wallet,
+} from "lucide-react";
+
+import type { NavGroup } from "@/types/dashboard";
+
+export const DASHBOARD_ROOT = "/dashboard";
+
+export const DASHBOARD_NAV: NavGroup[] = [
+  {
+    label: "General",
+    items: [
+      { title: "Overview", href: "/dashboard", icon: LayoutDashboard },
+      { title: "Reports", href: "/dashboard/reports", icon: BarChart3 },
+    ],
+  },
+  {
+    label: "Sales",
+    items: [
+      { title: "CRM", href: "/dashboard/crm", icon: Contact },
+      { title: "Proposals", href: "/dashboard/proposals", icon: FileText },
+      { title: "Invoices", href: "/dashboard/invoices", icon: Receipt },
+    ],
+  },
+  {
+    label: "Work",
+    items: [
+      { title: "Projects", href: "/dashboard/projects", icon: FolderKanban },
+      { title: "Tasks", href: "/dashboard/tasks", icon: ListChecks },
+      { title: "Scheduling", href: "/dashboard/scheduling", icon: CalendarDays },
+    ],
+  },
+  {
+    label: "Operations",
+    items: [
+      { title: "Finance", href: "/dashboard/finance", icon: Wallet },
+      { title: "Inventory", href: "/dashboard/inventory", icon: Boxes },
+      { title: "People", href: "/dashboard/hr", icon: UsersRound },
+    ],
+  },
+  {
+    label: "Account",
+    items: [{ title: "Settings", href: "/dashboard/settings", icon: Settings }],
+  },
+];
+
+/** Flat lookup used for breadcrumbs: href → title. */
+export const DASHBOARD_ROUTE_TITLES: Record<string, string> = Object.fromEntries(
+  DASHBOARD_NAV.flatMap((group) => group.items).map((item) => [
+    item.href,
+    item.title,
+  ]),
+);
+
+export const CURRENT_USER = {
+  name: "Olivia Brown",
+  email: "olivia@zecro.io",
+  role: "Admin",
+} as const;
