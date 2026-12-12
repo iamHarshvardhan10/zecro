@@ -8,18 +8,16 @@ import { RecentActivity } from "@/components/dashboard/modules/overview/RecentAc
 import { TasksDueSoon } from "@/components/dashboard/modules/overview/TasksDueSoon";
 import { TopClients } from "@/components/dashboard/modules/overview/TopClients";
 import { UpcomingEvents } from "@/components/dashboard/modules/overview/UpcomingEvents";
-import { CURRENT_USER } from "@/constants/dashboard/navigation";
+import { Greeting } from "@/components/dashboard/modules/overview/Greeting";
 import { CASH_FLOW } from "@/data/mock/finance";
 import { RECENT_ACTIVITY } from "@/data/mock/operations";
 import { CALENDAR_EVENTS } from "@/data/mock/work";
 
 export default function DashboardOverviewPage() {
-  const firstName = CURRENT_USER.name.split(" ")[0];
-
   return (
     <>
       <PageHeader
-        title={`Good morning, ${firstName}`}
+        title={<Greeting />}
         description="Here's what's happening across your business today."
         actions={<CtaLink href="/dashboard/crm">Add client</CtaLink>}
       />

@@ -67,7 +67,7 @@ export function MobileNav() {
 
           <div className="mt-auto flex flex-col gap-3 p-4">
             <Link
-              href="/dashboard"
+              href="/login"
               onClick={close}
               className={cn(
                 buttonVariants({ variant: "secondary", size: "lg" }),

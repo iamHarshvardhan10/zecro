@@ -1,0 +1,97 @@
+// Permission catalog. Roles store a list of these keys; the frontend renders the
+// role editor from PERMISSION_GROUPS (GET /api/roles/permissions).
+
+export const PERMISSION_GROUPS = [
+  {
+    module: 'organization',
+    label: 'Organization',
+    permissions: [
+      { key: 'org.manage', label: 'Edit organization details' },
+      { key: 'billing.manage', label: 'Change subscription plan' },
+    ],
+  },
+  {
+    module: 'members',
+    label: 'Members & roles',
+    permissions: [
+      { key: 'members.view', label: 'View members' },
+      { key: 'members.invite', label: 'Invite members' },
+      { key: 'members.manage', label: 'Change roles, deactivate & remove members' },
+      { key: 'roles.manage', label: 'Create & edit roles' },
+    ],
+  },
+  ...[
+    ['crm', 'CRM (clients & leads)'],
+    ['projects', 'Projects'],
+    ['tasks', 'Tasks'],
+    ['invoices', 'Invoices'],
+    ['proposals', 'Proposals'],
+    ['scheduling', 'Scheduling'],
+    ['finance', 'Finance (expenses & budgets)'],
+    ['inventory', 'Inventory'],
+    ['hr', 'HR (employees & leave)'],
+  ].map(([module, label]) => ({
+    module,
+    label,
+    permissions: [
+      { key: `${module}.view`, label: `View ${label.split(' (')[0].toLowerCase()}` },
+      { key: `${module}.manage`, label: `Create, edit & delete ${label.split(' (')[0].toLowerCase()}` },
+    ],
+  })),
+  {
+    module: 'reports',
+    label: 'Reports',
+    permissions: [{ key: 'reports.view', label: 'View & export reports' }],
+  },
+]
+
+export const ALL_PERMISSIONS = PERMISSION_GROUPS.flatMap((g) => g.permissions.map((p) => p.key))
+
+const ALL = new Set(ALL_PERMISSIONS)
+export const isValidPermission = (key) => ALL.has(key)
+
+const crud = (...modules) => modules.flatMap((m) => [`${m}.view`, `${m}.manage`])
+
+// Roles every new organization starts with. Only Owner is locked (isSystem);
+// the rest are ordinary roles the organization can rename, edit or delete.
+export const DEFAULT_ROLES = [
+  {
+    name: 'Owner',
+    description: 'Full access, including billing. Cannot be changed.',
+    isSystem: true,
+    permissions: ALL_PERMISSIONS,
+  },
+  {
+    name: 'Admin',
+    description: 'Full access except billing.',
+    permissions: ALL_PERMISSIONS.filter((p) => p !== 'billing.manage'),
+  },
+  {
+    name: 'HR',
+    description: 'Manages people, leave and onboarding.',
+    permissions: [
+      'members.view',
+      'members.invite',
+      ...crud('hr', 'scheduling', 'tasks'),
+      'crm.view',
+      'projects.view',
+      'reports.view',
+    ],
+  },
+  {
+    name: 'Manager',
+    description: 'Runs clients, projects and the team’s work.',
+    permissions: [
+      'members.view',
+      ...crud('crm', 'projects', 'tasks', 'proposals', 'scheduling'),
+      'invoices.view',
+      'inventory.view',
+      'reports.view',
+    ],
+  },
+  {
+    name: 'Employee',
+    description: 'Works on assigned projects and tasks.',
+    permissions: ['crm.view', 'projects.view', ...crud('tasks'), 'scheduling.view'],
+  },
+]

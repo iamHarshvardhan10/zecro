@@ -44,7 +44,7 @@ export function Navbar() {
 
         <div className="hidden items-center gap-3 md:flex">
           <Link
-            href="/dashboard"
+            href="/login"
             className={cn(
               buttonVariants({ variant: "secondary", size: "lg" }),
               "rounded-full px-4",

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 type PageHeaderProps = {
-  title: string;
+  title: ReactNode;
   description?: string;
   /** Buttons rendered on the right (stacked under the title on mobile). */
   actions?: ReactNode;

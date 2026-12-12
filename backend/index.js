@@ -1,0 +1,62 @@
+import express from 'express'
+import cors from 'cors'
+import cookieParser from 'cookie-parser'
+import env from './src/config/env.js'
+import prisma from './src/libs/prisma.js'
+import routes from './src/routes/index.js'
+import notFound from './src/middleware/notFound.js'
+import errorHandler from './src/middleware/errorHandler.js'
+import { isMailConfigured } from './src/mail/mailer.js'
+
+const app = express()
+
+// Requests come through the Next.js dev server / a reverse proxy on the same machine;
+// trust only loopback proxies so req.ip (used by rate limiting) can't be spoofed.
+app.set('trust proxy', 'loopback')
+app.disable('x-powered-by')
+
+// ---------- Middleware ----------
+app.use(
+  cors({
+    origin: env.CLIENT_URL, // the Next.js frontend
+    credentials: true, // allow cookies (auth) to be sent cross-origin
+  })
+)
+app.use(express.json({ limit: '1mb' }))
+app.use(express.urlencoded({ extended: true }))
+app.use(cookieParser())
+
+// ---------- Routes ----------
+app.use('/api', routes)
+
+// ---------- 404 + errors ----------
+app.use(notFound)
+app.use(errorHandler)
+
+// ---------- Start ----------
+// Fail fast if the database is unreachable instead of erroring on the first request.
+try {
+  await prisma.$queryRaw`SELECT 1`
+  console.log('Database connected')
+} catch (err) {
+  console.error('Database connection failed:', err.message)
+  process.exit(1)
+}
+
+if (!isMailConfigured) {
+  console.warn('SMTP not configured: invitation links will be printed here instead of emailed.')
+}
+
+const server = app.listen(env.PORT, () => {
+  console.log(`Server running on http://localhost:${env.PORT}`)
+})
+
+const shutdown = (signal) => {
+  console.log(`${signal} received, shutting down...`)
+  server.close(async () => {
+    await prisma.$disconnect()
+    process.exit(0)
+  })
+}
+process.on('SIGINT', () => shutdown('SIGINT'))
+process.on('SIGTERM', () => shutdown('SIGTERM'))

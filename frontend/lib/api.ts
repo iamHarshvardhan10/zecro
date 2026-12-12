@@ -1,0 +1,131 @@
+import type {
+  Invitation,
+  InvitationPreview,
+  InvitationSendResult,
+  Member,
+  OrganizationWithUsage,
+  PermissionGroup,
+  Plan,
+  Role,
+  Session,
+} from "@/types/auth";
+
+/** Error thrown for non-2xx responses. `fieldErrors` maps "user.email" → message. */
+export class ApiError extends Error {
+  status: number;
+  fieldErrors: Record<string, string>;
+
+  constructor(status: number, message: string, fieldErrors: Record<string, string> = {}) {
+    super(message);
+    this.status = status;
+    this.fieldErrors = fieldErrors;
+  }
+}
+
+type ErrorBody = { message?: string; errors?: { field: string; message: string }[] };
+
+/** Calls the backend through the Next.js /api rewrite (same origin, cookie sent automatically). */
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      credentials: "same-origin",
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+  }
+
+  if (res.status === 204) return undefined as T;
+  const data = (await res.json().catch(() => ({}))) as T & ErrorBody;
+
+  if (!res.ok) {
+    const fieldErrors: Record<string, string> = {};
+    for (const e of data.errors ?? []) fieldErrors[e.field] ??= e.message;
+    const fallback = res.status >= 500 ? "Something went wrong. Please try again." : "Request failed";
+    throw new ApiError(res.status, data.message ?? fallback, fieldErrors);
+  }
+  return data;
+}
+
+export type RegisterInput = {
+  organization: {
+    name: string;
+    industry?: string;
+    size?: string;
+    country?: string;
+    phone?: string;
+    website?: string;
+  };
+  user: { name: string; email: string; password: string };
+  planCode: string;
+};
+
+export type OrganizationUpdate = Partial<{
+  name: string;
+  industry: string;
+  size: string;
+  country: string;
+  phone: string;
+  website: string;
+  address: string;
+}>;
+
+export type RoleInput = { name: string; description?: string; permissions: string[] };
+
+export const api = {
+  // Auth
+  register: (input: RegisterInput) => request<Session>("POST", "/auth/register", input),
+  login: (email: string, password: string) => request<Session>("POST", "/auth/login", { email, password }),
+  logout: () => request<{ message: string }>("POST", "/auth/logout"),
+  me: () => request<Session>("GET", "/auth/me"),
+
+  // Plans
+  plans: () => request<{ plans: Plan[] }>("GET", "/plans").then((r) => r.plans),
+
+  // Organization
+  organization: () =>
+    request<{ organization: OrganizationWithUsage }>("GET", "/organization").then((r) => r.organization),
+  updateOrganization: (data: OrganizationUpdate) =>
+    request<{ organization: OrganizationWithUsage }>("PATCH", "/organization", data).then((r) => r.organization),
+  changePlan: (planCode: string) =>
+    request<{ organization: OrganizationWithUsage }>("PATCH", "/organization/plan", { planCode }).then(
+      (r) => r.organization,
+    ),
+
+  // Members
+  members: () => request<{ members: Member[] }>("GET", "/members").then((r) => r.members),
+  updateMember: (id: string, data: { roleId?: string; isActive?: boolean }) =>
+    request<{ member: Member }>("PATCH", `/members/${id}`, data).then((r) => r.member),
+  removeMember: (id: string) => request<void>("DELETE", `/members/${id}`),
+
+  // Invitations
+  invitations: () => request<{ invitations: Invitation[] }>("GET", "/invitations").then((r) => r.invitations),
+  invite: (email: string, roleId: string) =>
+    request<InvitationSendResult>("POST", "/invitations", { email, roleId }),
+  resendInvitation: (id: string) => request<InvitationSendResult>("POST", `/invitations/${id}/resend`),
+  revokeInvitation: (id: string) => request<void>("DELETE", `/invitations/${id}`),
+  invitationByToken: (token: string) =>
+    request<{ invitation: InvitationPreview }>("GET", `/invitations/token/${encodeURIComponent(token)}`).then(
+      (r) => r.invitation,
+    ),
+  acceptInvitation: (token: string, name: string, password: string) =>
+    request<Session>("POST", `/invitations/token/${encodeURIComponent(token)}/accept`, { name, password }),
+
+  // Roles
+  roles: () => request<{ roles: Role[] }>("GET", "/roles").then((r) => r.roles),
+  permissionCatalog: () =>
+    request<{ groups: PermissionGroup[] }>("GET", "/roles/permissions").then((r) => r.groups),
+  createRole: (data: RoleInput) => request<{ role: Role }>("POST", "/roles", data).then((r) => r.role),
+  updateRole: (id: string, data: Partial<RoleInput>) =>
+    request<{ role: Role }>("PATCH", `/roles/${id}`, data).then((r) => r.role),
+  deleteRole: (id: string) => request<void>("DELETE", `/roles/${id}`),
+};
+
+/** Only allow same-site relative redirects (prevents open redirects via ?next=). */
+export function safeNextPath(next: string | null | undefined, fallback = "/dashboard") {
+  return next && next.startsWith("/") && !next.startsWith("//") ? next : fallback;
+}

@@ -1,0 +1,575 @@
+// Prisma 7: the connection URL lives in prisma.config.ts, not here.
+// Multi-tenant: every business record belongs to exactly one Organization, and every
+// query must be scoped by organizationId. Users belong to one organization.
+
+generator client {
+  provider        = "prisma-client-js"
+  // Load includes (user → role, organization → plan) with SQL JOINs in ONE query
+  // instead of one round trip per relation. Matters because the DB is remote.
+  previewFeatures = ["relationJoins"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==================================================================
+// Enums
+// ==================================================================
+
+enum SubscriptionStatus {
+  trialing
+  active
+  past_due
+  canceled
+}
+
+enum InvitationStatus {
+  pending
+  accepted
+  revoked
+  expired
+}
+
+enum Accent {
+  purple
+  blue
+  lime
+}
+
+enum ClientStatus {
+  active
+  inactive
+  churned
+}
+
+enum LeadStage {
+  new
+  qualified
+  proposal
+  negotiation
+  won
+  lost
+}
+
+enum ProjectStatus {
+  planning
+  active
+  on_hold
+  completed
+}
+
+enum TaskStatus {
+  backlog
+  todo
+  in_progress
+  review
+  done
+}
+
+enum Priority {
+  low
+  medium
+  high
+  urgent
+}
+
+enum InvoiceStatus {
+  draft
+  sent
+  paid
+  overdue
+}
+
+enum ProposalStatus {
+  draft
+  sent
+  viewed
+  accepted
+  declined
+}
+
+enum EventType {
+  meeting
+  call
+  site_visit
+  deadline
+}
+
+enum ExpenseCategory {
+  payroll
+  software
+  marketing
+  office
+  travel
+  equipment
+}
+
+enum ExpenseStatus {
+  pending
+  approved
+  rejected
+}
+
+enum EmployeeStatus {
+  active
+  on_leave
+  remote
+  offboarding
+}
+
+enum LeaveType {
+  vacation
+  sick
+  personal
+  parental
+}
+
+enum LeaveStatus {
+  pending
+  approved
+  rejected
+}
+
+// ==================================================================
+// Plans, organizations, roles, users, invitations
+// ==================================================================
+
+// Subscription plans. Rows are seeded (prisma/seed.js) and editable without code changes.
+model Plan {
+  id           String   @id @default(uuid())
+  code         String   @unique // "free" | "pro" | "business"
+  name         String
+  description  String?
+  priceMonthly Decimal  @default(0) @db.Decimal(10, 2)
+  currency     String   @default("INR")
+  maxMembers   Int? // null = unlimited
+  features     String[]
+  isActive     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  organizations Organization[]
+}
+
+model Organization {
+  id                 String             @id @default(uuid())
+  name               String
+  slug               String             @unique
+  industry           String?
+  size               String? // e.g. "1-10", "11-50"
+  country            String?
+  phone              String?
+  website            String?
+  address            String?
+  planId             String
+  subscriptionStatus SubscriptionStatus @default(active)
+  currentPeriodEnd   DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  plan          Plan            @relation(fields: [planId], references: [id], onDelete: Restrict)
+  users         User[]
+  roles         Role[]
+  invitations   Invitation[]
+  clients       Client[]
+  leads         Lead[]
+  projects      Project[]
+  tasks         Task[]
+  invoices      Invoice[]
+  proposals     Proposal[]
+  events        CalendarEvent[]
+  expenses      Expense[]
+  budgets       Budget[]
+  products      Product[]
+  employees     Employee[]
+  leaveRequests LeaveRequest[]
+  activities    Activity[]
+  notifications Notification[]
+
+  @@index([planId])
+}
+
+// Custom, per-organization roles. permissions holds keys from src/config/permissions.js.
+// isSystem marks the Owner role, which always has every permission and can't be edited/deleted.
+model Role {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  description    String?
+  permissions    String[]
+  isSystem       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  users        User[]
+  invitations  Invitation[]
+
+  @@unique([organizationId, name])
+}
+
+model User {
+  id             String    @id @default(uuid())
+  organizationId String
+  roleId         String
+  name           String
+  email          String    @unique // one account per email, in one organization
+  password       String // bcrypt hash
+  isActive       Boolean   @default(true)
+  lastLoginAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization       Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  role               Role            @relation(fields: [roleId], references: [id], onDelete: NoAction)
+  sentInvitations    Invitation[]    @relation("InvitedBy")
+  employee           Employee?
+  ownedClients       Client[]        @relation("ClientOwner")
+  ownedLeads         Lead[]          @relation("LeadOwner")
+  ownedProposals     Proposal[]      @relation("ProposalOwner")
+  projects           Project[]       @relation("ProjectTeam")
+  assignedTasks      Task[]          @relation("TaskAssignee")
+  events             CalendarEvent[] @relation("EventAttendees")
+  createdEvents      CalendarEvent[] @relation("EventCreator")
+  expenses           Expense[]
+  activities         Activity[]
+  notifications      Notification[]
+
+  @@index([organizationId])
+  @@index([roleId])
+}
+
+// Only a SHA-256 hash of the invite token is stored; the raw token lives only in the email link.
+model Invitation {
+  id             String           @id @default(uuid())
+  organizationId String
+  email          String
+  roleId         String
+  tokenHash      String           @unique
+  status         InvitationStatus @default(pending)
+  expiresAt      DateTime
+  invitedById    String?
+  acceptedAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  role         Role         @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  invitedBy    User?        @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status])
+  @@index([email])
+}
+
+// ==================================================================
+// CRM
+// ==================================================================
+
+model Client {
+  id             String       @id @default(uuid())
+  organizationId String
+  name           String
+  company        String
+  email          String
+  phone          String?
+  industry       String?
+  status         ClientStatus @default(active)
+  lifetimeValue  Decimal      @default(0) @db.Decimal(14, 2)
+  ownerId        String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  owner        User?        @relation("ClientOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  leads        Lead[]
+  projects     Project[]
+  invoices     Invoice[]
+  proposals    Proposal[]
+
+  @@index([organizationId, status])
+  @@index([ownerId])
+}
+
+model Lead {
+  id             String    @id @default(uuid())
+  organizationId String
+  title          String
+  company        String
+  contact        String
+  value          Decimal   @default(0) @db.Decimal(14, 2)
+  stage          LeadStage @default(new)
+  probability    Int       @default(0) // 0-100
+  expectedClose  DateTime? @db.Date
+  ownerId        String?
+  clientId       String? // set once the lead converts
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  owner        User?        @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  client       Client?      @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, stage])
+  @@index([ownerId])
+}
+
+// ==================================================================
+// Projects & tasks
+// ==================================================================
+
+model Project {
+  id             String        @id @default(uuid())
+  organizationId String
+  name           String
+  clientId       String?
+  status         ProjectStatus @default(planning)
+  progress       Int           @default(0) // 0-100
+  budget         Decimal       @default(0) @db.Decimal(14, 2)
+  spent          Decimal       @default(0) @db.Decimal(14, 2)
+  startDate      DateTime?     @db.Date
+  dueDate        DateTime?     @db.Date
+  accent         Accent        @default(purple)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client       Client?      @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  team         User[]       @relation("ProjectTeam")
+  tasks        Task[]
+
+  @@index([organizationId, status])
+  @@index([clientId])
+}
+
+model Task {
+  id             String     @id @default(uuid())
+  organizationId String
+  title          String
+  projectId      String
+  assigneeId     String?
+  status         TaskStatus @default(todo)
+  priority       Priority   @default(medium)
+  dueDate        DateTime?  @db.Date
+  tags           String[]
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignee     User?        @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status])
+  @@index([projectId])
+  @@index([assigneeId])
+}
+
+// ==================================================================
+// Sales documents
+// ==================================================================
+
+model Invoice {
+  id             String        @id @default(uuid())
+  organizationId String
+  number         String
+  clientId       String
+  amount         Decimal       @db.Decimal(14, 2)
+  issueDate      DateTime      @db.Date
+  dueDate        DateTime      @db.Date
+  status         InvoiceStatus @default(draft)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client       Client       @relation(fields: [clientId], references: [id], onDelete: NoAction)
+
+  @@unique([organizationId, number])
+  @@index([organizationId, status])
+  @@index([clientId])
+}
+
+model Proposal {
+  id             String         @id @default(uuid())
+  organizationId String
+  title          String
+  clientId       String
+  value          Decimal        @db.Decimal(14, 2)
+  status         ProposalStatus @default(draft)
+  sentAt         DateTime?
+  validUntil     DateTime?      @db.Date
+  ownerId        String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client       Client       @relation(fields: [clientId], references: [id], onDelete: NoAction)
+  owner        User?        @relation("ProposalOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status])
+  @@index([clientId])
+}
+
+// ==================================================================
+// Scheduling
+// ==================================================================
+
+// The frontend's day/start/duration are derived from startsAt/endsAt for the week view.
+model CalendarEvent {
+  id             String    @id @default(uuid())
+  organizationId String
+  title          String
+  type           EventType @default(meeting)
+  startsAt       DateTime
+  endsAt         DateTime
+  location       String?
+  createdById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User?        @relation("EventCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  attendees    User[]       @relation("EventAttendees")
+
+  @@index([organizationId, startsAt])
+}
+
+// ==================================================================
+// Finance
+// ==================================================================
+
+model Expense {
+  id             String          @id @default(uuid())
+  organizationId String
+  description    String
+  category       ExpenseCategory
+  amount         Decimal         @db.Decimal(14, 2)
+  date           DateTime        @db.Date
+  status         ExpenseStatus   @default(pending)
+  submittedById  String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  submittedBy  User?        @relation(fields: [submittedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, date])
+  @@index([organizationId, category])
+}
+
+// "spent" is computed by summing approved expenses in the category.
+model Budget {
+  id             String          @id @default(uuid())
+  organizationId String
+  category       ExpenseCategory
+  limit          Decimal         @db.Decimal(14, 2)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, category])
+}
+
+// ==================================================================
+// Inventory
+// ==================================================================
+
+model Product {
+  id             String   @id @default(uuid())
+  organizationId String
+  sku            String
+  name           String
+  category       String
+  stock          Int      @default(0)
+  reorderLevel   Int      @default(0)
+  unitCost       Decimal  @db.Decimal(14, 2)
+  unitPrice      Decimal  @db.Decimal(14, 2)
+  supplier       String?
+  warehouse      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, sku])
+  @@index([organizationId, category])
+}
+
+// ==================================================================
+// HR
+// ==================================================================
+
+model Employee {
+  id             String         @id @default(uuid())
+  organizationId String
+  name           String
+  email          String
+  department     String
+  position       String
+  status         EmployeeStatus @default(active)
+  salary         Decimal        @db.Decimal(14, 2)
+  joinedAt       DateTime       @db.Date
+  userId         String?        @unique // linked login account, if any
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user          User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  leaveRequests LeaveRequest[]
+
+  @@unique([organizationId, email])
+  @@index([organizationId, department])
+}
+
+model LeaveRequest {
+  id             String      @id @default(uuid())
+  organizationId String
+  employeeId     String
+  type           LeaveType
+  from           DateTime    @db.Date
+  to             DateTime    @db.Date
+  days           Int
+  status         LeaveStatus @default(pending)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee     Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status])
+  @@index([employeeId])
+}
+
+// ==================================================================
+// Activity & notifications
+// ==================================================================
+
+model Activity {
+  id             String   @id @default(uuid())
+  organizationId String
+  actorId        String?
+  action         String // e.g. "invited a member"
+  target         String // e.g. "jane@acme.com"
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor        User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+}
+
+model Notification {
+  id             String   @id @default(uuid())
+  organizationId String
+  userId         String
+  title          String
+  description    String
+  read           Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+}

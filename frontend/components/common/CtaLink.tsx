@@ -17,7 +17,7 @@ type CtaLinkProps = {
  * a round arrow badge followed by a label.
  */
 export function CtaLink({
-  href = "#get-started",
+  href = "/signup",
   children = "Try for free",
   variant = "solid",
   className,

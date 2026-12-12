@@ -18,6 +18,7 @@ type SelectFieldProps<V extends string> = {
   options: SelectOption<V>[];
   placeholder?: string;
   className?: string;
+  disabled?: boolean;
   "aria-label"?: string;
 };
 
@@ -29,12 +30,14 @@ export function SelectField<V extends string>({
   options,
   placeholder,
   className,
+  disabled,
   "aria-label": ariaLabel,
 }: SelectFieldProps<V>) {
   return (
     <Select
       items={options}
       value={value}
+      disabled={disabled}
       onValueChange={(next) => {
         if (next !== null) onChange(next as V);
       }}

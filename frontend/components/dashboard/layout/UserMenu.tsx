@@ -13,10 +13,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { CURRENT_USER } from "@/constants/dashboard/navigation";
+import { useSession } from "@/hooks/useSession";
+import { api } from "@/lib/api";
+import { useAppDispatch } from "@/redux/hooks";
+import { signedOut } from "@/redux/slices/authSlice";
 
 export function UserMenu() {
   const router = useRouter();
+  const dispatch = useAppDispatch();
+  const { user, organization } = useSession();
+
+  const logOut = async () => {
+    await api.logout().catch(() => {});
+    router.replace("/login");
+    dispatch(signedOut());
+  };
 
   return (
     <DropdownMenu>
@@ -24,27 +35,30 @@ export function UserMenu() {
         aria-label="Account menu"
         className="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <UserAvatar name={CURRENT_USER.name} />
+        <UserAvatar name={user.name} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="flex flex-col">
-            <span className="text-sm text-ink">{CURRENT_USER.name}</span>
-            <span className="text-xs font-normal text-ink-muted">{CURRENT_USER.email}</span>
+            <span className="text-sm text-ink">{user.name}</span>
+            <span className="truncate text-xs font-normal text-ink-muted">{user.email}</span>
+            <span className="mt-1 truncate text-xs font-normal text-ink-subtle">
+              {user.role.name} · {organization.name}
+            </span>
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => router.push("/dashboard/settings")}>
-          <User /> Profile
+        <DropdownMenuItem onClick={() => router.push("/dashboard/settings?tab=team")}>
+          <User /> Team
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => router.push("/dashboard/settings")}>
+        <DropdownMenuItem onClick={() => router.push("/dashboard/settings?tab=billing")}>
           <CreditCard /> Billing
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => router.push("/dashboard/settings")}>
           <Settings /> Settings
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={() => router.push("/")}>
+        <DropdownMenuItem variant="destructive" onClick={logOut}>
           <LogOut /> Log out
         </DropdownMenuItem>
       </DropdownMenuContent>

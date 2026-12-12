@@ -19,8 +19,9 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import { CURRENT_USER, DASHBOARD_NAV, DASHBOARD_ROOT } from "@/constants/dashboard/navigation";
+import { DASHBOARD_NAV, DASHBOARD_ROOT } from "@/constants/dashboard/navigation";
 import { SITE } from "@/constants/site";
+import { usePermission, useSession } from "@/hooks/useSession";
 import { useAppSelector } from "@/redux/hooks";
 import { selectInvoices } from "@/redux/slices/financeSlice";
 import { selectTasks } from "@/redux/slices/tasksSlice";
@@ -33,6 +34,9 @@ function isActiveRoute(pathname: string, href: string) {
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const { user, organization } = useSession();
+  const canManageBilling = usePermission("billing.manage");
+  const showUpgrade = canManageBilling && organization.plan.code === "free";
 
   // Live counters shown next to menu items.
   const openTasks = useAppSelector(selectTasks).filter((task) => task.status !== "done").length;
@@ -56,7 +60,7 @@ export function AppSidebar() {
               </span>
               <span className="flex flex-col leading-tight">
                 <span className="font-semibold tracking-tight">{SITE.name}</span>
-                <span className="text-xs text-ink-subtle">Business suite</span>
+                <span className="max-w-36 truncate text-xs text-ink-subtle">{organization.name}</span>
               </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -93,22 +97,27 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter>
-        {/* Upgrade card, hidden when the sidebar is collapsed to icons */}
-        <div className="rounded-xl bg-gradient-to-br from-brand-purple-soft to-brand-purple p-3 group-data-[collapsible=icon]:hidden">
-          <p className="flex items-center gap-1.5 text-sm font-medium text-ink">
-            <Sparkles className="size-4" aria-hidden /> Upgrade to Pro
-          </p>
-          <p className="mt-1 text-xs text-ink/70">
-            Unlock automations, advanced reports and unlimited seats.
-          </p>
-        </div>
+        {/* Upgrade card for Free organizations, hidden when the sidebar is collapsed to icons */}
+        {showUpgrade && (
+          <Link
+            href="/dashboard/settings?tab=billing"
+            className="block rounded-xl bg-gradient-to-br from-brand-purple-soft to-brand-purple p-3 transition-opacity group-data-[collapsible=icon]:hidden hover:opacity-90"
+          >
+            <p className="flex items-center gap-1.5 text-sm font-medium text-ink">
+              <Sparkles className="size-4" aria-hidden /> Upgrade to Pro
+            </p>
+            <p className="mt-1 text-xs text-ink/70">
+              Your Free plan includes 5 members. Upgrade for more seats.
+            </p>
+          </Link>
+        )}
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" render={<Link href="/dashboard/settings" />} tooltip="Account">
-              <UserAvatar name={CURRENT_USER.name} />
+              <UserAvatar name={user.name} />
               <span className="flex flex-col leading-tight">
-                <span className="text-sm">{CURRENT_USER.name}</span>
-                <span className="text-xs text-ink-subtle">{CURRENT_USER.email}</span>
+                <span className="max-w-36 truncate text-sm">{user.name}</span>
+                <span className="max-w-36 truncate text-xs text-ink-subtle">{user.role.name}</span>
               </span>
             </SidebarMenuButton>
           </SidebarMenuItem>

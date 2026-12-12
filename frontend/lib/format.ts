@@ -31,6 +31,17 @@ export function formatDate(iso: string) {
   return dateFormatter.format(new Date(`${iso}T00:00:00Z`));
 }
 
+/** Formats a full ISO timestamp ("2026-12-13T10:20:00.000Z") as a date in the user's timezone. */
+export function formatTimestamp(iso: string) {
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(iso));
+}
+
+/** Plan prices: "Free", or "₹999" in the plan's own currency. */
+export function formatPlanPrice(amount: number, currency: string) {
+  if (amount === 0) return "Free";
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount);
+}
+
 export function formatPercent(value: number, withSign = false) {
   const sign = withSign && value > 0 ? "+" : "";
   return `${sign}${value.toFixed(1)}%`;

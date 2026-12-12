@@ -11,12 +11,15 @@ import {
   PackageX,
   Zap,
 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 
 import { SectionCard } from "@/components/dashboard/common/SectionCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { BillingSettings } from "./BillingSettings";
 import { CompanySettings } from "./CompanySettings";
+import { RolesSettings } from "./RolesSettings";
 import { TeamSettings } from "./TeamSettings";
 import { ToggleList, type ToggleItem } from "./ToggleList";
 
@@ -37,15 +40,27 @@ const INTEGRATION_TOGGLES: ToggleItem[] = [
 
 const TABS = [
   { value: "general", label: "General" },
-  { value: "team", label: "Team & roles" },
+  { value: "team", label: "Team" },
+  { value: "roles", label: "Roles" },
   { value: "notifications", label: "Notifications" },
   { value: "integrations", label: "Integrations" },
   { value: "billing", label: "Billing" },
 ];
 
+const isTab = (value: string | null): value is string => TABS.some((t) => t.value === value);
+
 export function SettingsView() {
+  // ?tab=team etc. selects a tab (used by the user menu, upgrade card and post-signup redirect).
+  const tabParam = useSearchParams().get("tab");
+  const [tab, setTab] = useState(isTab(tabParam) ? tabParam : "general");
+  const [lastParam, setLastParam] = useState(tabParam);
+  if (tabParam !== lastParam) {
+    setLastParam(tabParam);
+    if (isTab(tabParam)) setTab(tabParam);
+  }
+
   return (
-    <Tabs defaultValue="general" className="gap-6">
+    <Tabs value={tab} onValueChange={(value) => setTab(String(value))} className="gap-6">
       <TabsList className="h-auto! flex-wrap">
         {TABS.map((tab) => (
           <TabsTrigger key={tab.value} value={tab.value} className="flex-none px-3">
@@ -59,6 +74,9 @@ export function SettingsView() {
       </TabsContent>
       <TabsContent value="team">
         <TeamSettings />
+      </TabsContent>
+      <TabsContent value="roles">
+        <RolesSettings />
       </TabsContent>
       <TabsContent value="notifications">
         <SectionCard title="Notifications" description="Choose what you hear about">
