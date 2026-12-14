@@ -47,6 +47,17 @@ export function formatPercent(value: number, withSign = false) {
   return `${sign}${value.toFixed(1)}%`;
 }
 
+/** 54 → "4 yrs 6 mos", 12 → "1 yr", 3 → "3 mos", 0 → "Less than a month". */
+export function formatMonths(total: number) {
+  const years = Math.floor(total / 12);
+  const months = total % 12;
+  const parts = [
+    years ? `${years} ${years === 1 ? "yr" : "yrs"}` : "",
+    months ? `${months} ${months === 1 ? "mo" : "mos"}` : "",
+  ].filter(Boolean);
+  return parts.join(" ") || "Less than a month";
+}
+
 export function getInitials(name: string) {
   return name
     .split(" ")

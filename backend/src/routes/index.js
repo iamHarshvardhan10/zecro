@@ -6,6 +6,8 @@ import organizationRoutes from './organization.routes.js'
 import invitationRoutes from './invitation.routes.js'
 import memberRoutes from './member.routes.js'
 import roleRoutes from './role.routes.js'
+import discussionRoutes from './discussion.routes.js'
+import teamRoutes from './team.routes.js'
 
 const router = Router()
 
@@ -19,5 +21,7 @@ router.use('/organization', organizationRoutes)
 router.use('/invitations', invitationRoutes)
 router.use('/members', memberRoutes)
 router.use('/roles', roleRoutes)
+router.use('/discussions', discussionRoutes)
+router.use('/team', teamRoutes)
 
 export default router

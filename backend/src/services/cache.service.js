@@ -21,6 +21,7 @@ export const keys = {
   roles: (orgId) => `${p}org:${orgId}:roles`,
   invitations: (orgId) => `${p}org:${orgId}:invitations`,
   seatUsage: (orgId) => `${p}org:${orgId}:seat-usage`,
+  team: (orgId) => `${p}org:${orgId}:team`,
   plans: () => `${p}plans:active`,
 }
 
@@ -74,7 +75,7 @@ export const remember = async (key, ttlSeconds, load) => {
 // Every per-organization list. Writes are rare next to reads, so clearing all of them
 // on any membership/role/invitation change keeps the rules simple and always correct.
 export const invalidateOrgLists = (orgId) =>
-  invalidate(keys.members(orgId), keys.roles(orgId), keys.invitations(orgId), keys.seatUsage(orgId))
+  invalidate(keys.members(orgId), keys.roles(orgId), keys.invitations(orgId), keys.seatUsage(orgId), keys.team(orgId))
 
 export const invalidateAuthUsers = (userIds) => invalidate(userIds.map(keys.authUser))
 

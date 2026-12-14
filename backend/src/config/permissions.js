@@ -39,6 +39,14 @@ export const PERMISSION_GROUPS = [
     ],
   })),
   {
+    module: 'discussions',
+    label: 'Daily discussions',
+    permissions: [
+      { key: 'discussions.view', label: 'View daily discussion points' },
+      { key: 'discussions.manage', label: 'Choose the note-taker, edit any point & send summaries' },
+    ],
+  },
+  {
     module: 'reports',
     label: 'Reports',
     permissions: [{ key: 'reports.view', label: 'View & export reports' }],
@@ -72,7 +80,7 @@ export const DEFAULT_ROLES = [
     permissions: [
       'members.view',
       'members.invite',
-      ...crud('hr', 'scheduling', 'tasks'),
+      ...crud('hr', 'scheduling', 'tasks', 'discussions'),
       'crm.view',
       'projects.view',
       'reports.view',
@@ -83,7 +91,7 @@ export const DEFAULT_ROLES = [
     description: 'Runs clients, projects and the team’s work.',
     permissions: [
       'members.view',
-      ...crud('crm', 'projects', 'tasks', 'proposals', 'scheduling'),
+      ...crud('crm', 'projects', 'tasks', 'proposals', 'scheduling', 'discussions'),
       'invoices.view',
       'inventory.view',
       'reports.view',
@@ -92,6 +100,6 @@ export const DEFAULT_ROLES = [
   {
     name: 'Employee',
     description: 'Works on assigned projects and tasks.',
-    permissions: ['crm.view', 'projects.view', ...crud('tasks'), 'scheduling.view'],
+    permissions: ['crm.view', 'projects.view', ...crud('tasks'), 'scheduling.view', 'discussions.view'],
   },
 ]

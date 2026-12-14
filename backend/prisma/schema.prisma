@@ -169,24 +169,27 @@ model Organization {
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
-  plan          Plan            @relation(fields: [planId], references: [id], onDelete: Restrict)
-  users         User[]
-  roles         Role[]
-  invitations   Invitation[]
-  clients       Client[]
-  leads         Lead[]
-  projects      Project[]
-  tasks         Task[]
-  invoices      Invoice[]
-  proposals     Proposal[]
-  events        CalendarEvent[]
-  expenses      Expense[]
-  budgets       Budget[]
-  products      Product[]
-  employees     Employee[]
-  leaveRequests LeaveRequest[]
-  activities    Activity[]
-  notifications Notification[]
+  plan             Plan              @relation(fields: [planId], references: [id], onDelete: Restrict)
+  users            User[]
+  roles            Role[]
+  invitations      Invitation[]
+  clients          Client[]
+  leads            Lead[]
+  projects         Project[]
+  tasks            Task[]
+  invoices         Invoice[]
+  proposals        Proposal[]
+  events           CalendarEvent[]
+  expenses         Expense[]
+  budgets          Budget[]
+  products         Product[]
+  employees        Employee[]
+  leaveRequests    LeaveRequest[]
+  activities       Activity[]
+  notifications    Notification[]
+  discussionDays   DiscussionDay[]
+  discussionPoints DiscussionPoint[]
+  memberProfiles   MemberProfile[]
 
   @@index([planId])
 }
@@ -222,20 +225,24 @@ model User {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  organization       Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  role               Role            @relation(fields: [roleId], references: [id], onDelete: NoAction)
-  sentInvitations    Invitation[]    @relation("InvitedBy")
-  employee           Employee?
-  ownedClients       Client[]        @relation("ClientOwner")
-  ownedLeads         Lead[]          @relation("LeadOwner")
-  ownedProposals     Proposal[]      @relation("ProposalOwner")
-  projects           Project[]       @relation("ProjectTeam")
-  assignedTasks      Task[]          @relation("TaskAssignee")
-  events             CalendarEvent[] @relation("EventAttendees")
-  createdEvents      CalendarEvent[] @relation("EventCreator")
-  expenses           Expense[]
-  activities         Activity[]
-  notifications      Notification[]
+  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  role             Role              @relation(fields: [roleId], references: [id], onDelete: NoAction)
+  sentInvitations  Invitation[]      @relation("InvitedBy")
+  employee         Employee?
+  ownedClients     Client[]          @relation("ClientOwner")
+  ownedLeads       Lead[]            @relation("LeadOwner")
+  ownedProposals   Proposal[]        @relation("ProposalOwner")
+  projects         Project[]         @relation("ProjectTeam")
+  assignedTasks    Task[]            @relation("TaskAssignee")
+  events           CalendarEvent[]   @relation("EventAttendees")
+  createdEvents    CalendarEvent[]   @relation("EventCreator")
+  expenses         Expense[]
+  activities       Activity[]
+  notifications    Notification[]
+  discussionDays   DiscussionDay[]   @relation("DiscussionScribe")
+  discussionPoints DiscussionPoint[] @relation("DiscussionPointAuthor")
+  profile          MemberProfile?    @relation("ProfileUser")
+  directReports    MemberProfile[]   @relation("ProfileManager")
 
   @@index([organizationId])
   @@index([roleId])
@@ -363,6 +370,86 @@ model Task {
   @@index([organizationId, status])
   @@index([projectId])
   @@index([assigneeId])
+}
+
+// ==================================================================
+// Team profiles
+// ==================================================================
+
+// Work and personal details of a member, shown on the Team page (org chart).
+// Created on first save. reportsTo builds the hierarchy; a null reportsTo is a top-level member.
+// Experience is stored as months at a point in time (experienceAsOf) so it keeps growing on its own.
+model MemberProfile {
+  id                    String    @id @default(uuid())
+  organizationId        String
+  userId                String    @unique
+  reportsToId           String?
+  designation           String?
+  department            String?
+  dateOfJoining         DateTime? @db.Date
+  experienceMonths      Int?
+  experienceAsOf        DateTime? @db.Date
+  phone                 String?
+  location              String?
+  bio                   String?
+  skills                String[]
+  linkedinUrl           String?
+  // Private: visible only to the member and to admins (members.manage).
+  dateOfBirth           DateTime? @db.Date
+  emergencyContactName  String?
+  emergencyContactPhone String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation("ProfileUser", fields: [userId], references: [id], onDelete: Cascade)
+  reportsTo    User?        @relation("ProfileManager", fields: [reportsToId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([reportsToId])
+}
+
+// ==================================================================
+// Daily discussions
+// ==================================================================
+
+// One row per organization per meeting day. The scribe is the member chosen to record
+// that day's discussion points; the summary email goes to every active member.
+model DiscussionDay {
+  id                String    @id @default(uuid())
+  organizationId    String
+  date              DateTime  @db.Date
+  scribeId          String?
+  summarySentAt     DateTime?
+  summaryRecipients Int? // how many members the last summary email reached
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  scribe       User?             @relation("DiscussionScribe", fields: [scribeId], references: [id], onDelete: SetNull)
+  points       DiscussionPoint[]
+
+  @@unique([organizationId, date])
+  @@index([scribeId])
+}
+
+model DiscussionPoint {
+  id             String   @id @default(uuid())
+  organizationId String
+  dayId          String
+  authorId       String?
+  content        String
+  position       Int // order within the day, 1-based
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  day          DiscussionDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  author       User?         @relation("DiscussionPointAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([dayId, position])
+  @@index([organizationId])
+  @@index([authorId])
 }
 
 // ==================================================================

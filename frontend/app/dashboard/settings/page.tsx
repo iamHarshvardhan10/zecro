@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Settings" };
 export default function SettingsPage() {
   return (
     <>
-      <PageHeader title="Settings" description="Organization profile, team, roles and billing." />
+      <PageHeader title="Settings" description="Your profile, organization details, team, roles and billing." />
       {/* SettingsView reads ?tab=, which needs a Suspense boundary. */}
       <Suspense>
         <SettingsView />

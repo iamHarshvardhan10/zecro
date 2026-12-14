@@ -9,6 +9,13 @@ import type {
   Role,
   Session,
 } from "@/types/auth";
+import type {
+  DiscussionAssignee,
+  DiscussionDay,
+  DiscussionExportLayout,
+  DiscussionSendResult,
+} from "@/types/discussions";
+import type { MyProfileInput, TeamMember, TeamMemberAdminInput, TeamMemberDetail } from "@/types/team";
 
 /** Error thrown for non-2xx responses. `fieldErrors` maps "user.email" → message. */
 export class ApiError extends Error {
@@ -123,7 +130,56 @@ export const api = {
   updateRole: (id: string, data: Partial<RoleInput>) =>
     request<{ role: Role }>("PATCH", `/roles/${id}`, data).then((r) => r.role),
   deleteRole: (id: string) => request<void>("DELETE", `/roles/${id}`),
+
+  // Daily discussions (date is "YYYY-MM-DD")
+  discussionDay: (date: string) =>
+    request<{ day: DiscussionDay }>("GET", `/discussions/${date}`).then((r) => r.day),
+  discussionAssignees: () =>
+    request<{ members: DiscussionAssignee[] }>("GET", "/discussions/assignees").then((r) => r.members),
+  setDiscussionScribe: (date: string, userId: string | null) =>
+    request<{ day: DiscussionDay }>("PUT", `/discussions/${date}/scribe`, { userId }).then((r) => r.day),
+  addDiscussionPoint: (date: string, content: string) =>
+    request<{ day: DiscussionDay }>("POST", `/discussions/${date}/points`, { content }).then((r) => r.day),
+  updateDiscussionPoint: (id: string, content: string) =>
+    request<{ day: DiscussionDay }>("PATCH", `/discussions/points/${id}`, { content }).then((r) => r.day),
+  deleteDiscussionPoint: (id: string) =>
+    request<{ day: DiscussionDay }>("DELETE", `/discussions/points/${id}`).then((r) => r.day),
+  sendDiscussionSummary: (date: string) => request<DiscussionSendResult>("POST", `/discussions/${date}/send`),
+  // Team & profiles
+  team: () => request<{ members: TeamMember[] }>("GET", "/team").then((r) => r.members),
+  teamMember: (id: string) => request<{ member: TeamMemberDetail }>("GET", `/team/${id}`).then((r) => r.member),
+  updateTeamMember: (id: string, data: TeamMemberAdminInput) =>
+    request<{ member: TeamMemberDetail }>("PATCH", `/team/${id}`, data).then((r) => r.member),
+  myProfile: () => request<{ member: TeamMemberDetail }>("GET", "/team/me").then((r) => r.member),
+  updateMyProfile: (data: MyProfileInput) =>
+    request<{ member: TeamMemberDetail }>("PUT", "/team/me", data).then((r) => r.member),
+
+  downloadDiscussions: (from: string, to: string, layout: DiscussionExportLayout) =>
+    download(`/discussions/export?${new URLSearchParams({ from, to, layout })}`, `discussion-points_${from}_to_${to}.xlsx`),
 };
+
+/** GETs a file and saves it through the browser. Errors come back as JSON like any other call. */
+async function download(path: string, fallbackName: string) {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, { credentials: "same-origin", cache: "no-store" });
+  } catch {
+    throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+  }
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as ErrorBody;
+    const fieldErrors: Record<string, string> = {};
+    for (const e of data.errors ?? []) fieldErrors[e.field] ??= e.message;
+    throw new ApiError(res.status, data.message ?? "Download failed", fieldErrors);
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const link = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
 
 /** Only allow same-site relative redirects (prevents open redirects via ?next=). */
 export function safeNextPath(next: string | null | undefined, fallback = "/dashboard") {

@@ -19,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { BillingSettings } from "./BillingSettings";
 import { CompanySettings } from "./CompanySettings";
+import { ProfileSettings } from "./ProfileSettings";
 import { RolesSettings } from "./RolesSettings";
 import { TeamSettings } from "./TeamSettings";
 import { ToggleList, type ToggleItem } from "./ToggleList";
@@ -39,6 +40,7 @@ const INTEGRATION_TOGGLES: ToggleItem[] = [
 ];
 
 const TABS = [
+  { value: "profile", label: "My profile" },
   { value: "general", label: "General" },
   { value: "team", label: "Team" },
   { value: "roles", label: "Roles" },
@@ -69,6 +71,9 @@ export function SettingsView() {
         ))}
       </TabsList>
 
+      <TabsContent value="profile">
+        <ProfileSettings />
+      </TabsContent>
       <TabsContent value="general">
         <CompanySettings />
       </TabsContent>

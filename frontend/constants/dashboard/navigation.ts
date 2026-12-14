@@ -7,6 +7,8 @@ import {
   FolderKanban,
   LayoutDashboard,
   ListChecks,
+  MessagesSquare,
+  Network,
   Receipt,
   Settings,
   UsersRound,
@@ -38,6 +40,8 @@ export const DASHBOARD_NAV: NavGroup[] = [
     items: [
       { title: "Projects", href: "/dashboard/projects", icon: FolderKanban },
       { title: "Tasks", href: "/dashboard/tasks", icon: ListChecks },
+      { title: "Discussions", href: "/dashboard/discussions", icon: MessagesSquare },
+      { title: "Team", href: "/dashboard/team", icon: Network },
       { title: "Scheduling", href: "/dashboard/scheduling", icon: CalendarDays },
     ],
   },

@@ -2,6 +2,7 @@ import { CtaLink } from "@/components/common/CtaLink";
 import { PageHeader } from "@/components/dashboard/common/PageHeader";
 import { SectionCard } from "@/components/dashboard/common/SectionCard";
 import { RevenueAreaChart } from "@/components/dashboard/charts/RevenueAreaChart";
+import { DiscussionPoints } from "@/components/dashboard/modules/overview/DiscussionPoints";
 import { OverviewKpis } from "@/components/dashboard/modules/overview/OverviewKpis";
 import { PipelineCard } from "@/components/dashboard/modules/overview/PipelineCard";
 import { RecentActivity } from "@/components/dashboard/modules/overview/RecentActivity";
@@ -40,6 +41,8 @@ export default function DashboardOverviewPage() {
         <TasksDueSoon />
         <TopClients />
       </div>
+
+      <DiscussionPoints />
 
       <RecentActivity items={RECENT_ACTIVITY} />
     </>
