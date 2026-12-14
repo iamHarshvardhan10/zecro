@@ -1,6 +1,6 @@
-import prisma from '../libs/prisma.js'
 import env from '../config/env.js'
 import { ALL_PERMISSIONS } from '../config/permissions.js'
+import { loadAuthUser } from '../services/auth.service.js'
 import { verifyAuthToken } from '../utils/tokens.js'
 import ApiError from '../utils/ApiError.js'
 
@@ -11,16 +11,14 @@ const readToken = (req) => {
   return header?.startsWith('Bearer ') ? header.slice(7) : null
 }
 
-// Loads the user fresh on every request, so role/permission changes and
-// deactivation take effect immediately. Sets req.user, req.org, req.permissions.
+// Loads the user on every request (from Redis when cached). Role/permission changes,
+// deactivation and removal clear the cached entries, so they still take effect
+// on the next request. Sets req.user, req.org, req.permissions.
 export const requireAuth = async (req, res, next) => {
   const userId = verifyAuthToken(readToken(req))
   if (!userId) throw new ApiError(401, 'Not authenticated')
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    include: { role: true, organization: { include: { plan: true } } },
-  })
+  const user = await loadAuthUser(userId)
   if (!user || !user.isActive) throw new ApiError(401, 'Not authenticated')
 
   req.user = user

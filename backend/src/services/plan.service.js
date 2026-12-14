@@ -1,9 +1,14 @@
 import prisma from '../libs/prisma.js'
 import env from '../config/env.js'
 import ApiError from '../utils/ApiError.js'
+import { TTL, keys, remember } from './cache.service.js'
 
+// Plans only change through the seed script; run `npm run cache:clear` after re-seeding
+// (or wait an hour) for the signup page to show the change.
 export const listPlans = () =>
-  prisma.plan.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } })
+  remember(keys.plans(), TTL.PLANS, () =>
+    prisma.plan.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } })
+  )
 
 export const findActivePlan = async (code, db = prisma) => {
   const plan = await db.plan.findUnique({ where: { code } })
@@ -28,6 +33,11 @@ export const getSeatUsage = async (organizationId, db = prisma) => {
   ])
   return { members, pendingInvites, used: members + pendingInvites }
 }
+
+// For display only (organization page). Limit checks use getSeatUsage so they always
+// count against the database.
+export const getCachedSeatUsage = (organizationId) =>
+  remember(keys.seatUsage(organizationId), TTL.LIST, () => getSeatUsage(organizationId))
 
 // Throws if adding `extra` seats would exceed the plan's member limit.
 export const assertSeatsAvailable = async (organizationId, plan, { extra = 1, db = prisma } = {}) => {

@@ -9,6 +9,7 @@ import { assertSeatsAvailable } from './plan.service.js'
 import { assertCanGrant, findOrgRole } from './role.service.js'
 import { hashPassword } from './auth.service.js'
 import { logActivity } from './activity.service.js'
+import { TTL, invalidateOrgLists, keys, remember } from './cache.service.js'
 
 const listInclude = { role: true, invitedBy: { select: { id: true, name: true } } }
 
@@ -48,12 +49,16 @@ const assertInvitableRole = (role, actorPerms) => {
   assertCanGrant(actorPerms, role.permissions)
 }
 
+// Rows are cached unserialized so "expired" is worked out at read time, not cache time.
 export const listInvitations = async (organizationId) => {
-  const invitations = await prisma.invitation.findMany({
-    where: { organizationId, status: { in: ['pending', 'expired'] } },
-    include: listInclude,
-    orderBy: { createdAt: 'desc' },
-  })
+  const invitations = await remember(keys.invitations(organizationId), TTL.LIST, () =>
+    prisma.invitation.findMany({
+      where: { organizationId, status: { in: ['pending', 'expired'] } },
+      omit: { tokenHash: true },
+      include: listInclude,
+      orderBy: { createdAt: 'desc' },
+    })
+  )
   return invitations.map(serializeInvitation)
 }
 
@@ -86,6 +91,7 @@ export const createInvitation = async ({ orgId, org, user, permissions }, { emai
     data: { ...data, organizationId: orgId, email, roleId: role.id, invitedById: user.id },
     include: listInclude,
   })
+  await invalidateOrgLists(orgId)
   await logActivity({ organizationId: orgId, actorId: user.id, action: 'invited', target: email })
   return deliver(invitation, token, { orgName: org.name, inviterName: user.name })
 }
@@ -111,6 +117,7 @@ export const resendInvitation = async ({ orgId, org, user, permissions }, invita
     data: { ...data, invitedById: user.id },
     include: listInclude,
   })
+  await invalidateOrgLists(orgId)
   return deliver(invitation, token, { orgName: org.name, inviterName: user.name })
 }
 
@@ -121,6 +128,7 @@ export const revokeInvitation = async ({ orgId, user }, invitationId) => {
     throw new ApiError(400, `This invitation was already ${invitation.status}`)
   }
   await prisma.invitation.update({ where: { id: invitation.id }, data: { status: 'revoked' } })
+  await invalidateOrgLists(orgId)
   await logActivity({ organizationId: orgId, actorId: user.id, action: 'revoked the invitation for', target: invitation.email })
 }
 
@@ -190,6 +198,7 @@ export const acceptInvitation = async (token, { name, password }) => {
     return created
   })
 
+  await invalidateOrgLists(user.organizationId)
   await logActivity({ organizationId: user.organizationId, actorId: user.id, action: 'joined the organization', target: user.email })
   return user.id
 }

@@ -4,15 +4,21 @@ import { serializeMember } from '../utils/serializers.js'
 import { assertCanGrant, findOrgRole } from './role.service.js'
 import { assertSeatsAvailable } from './plan.service.js'
 import { logActivity } from './activity.service.js'
+import { TTL, invalidateAuthUsers, invalidateOrgLists, keys, remember } from './cache.service.js'
 
-export const listMembers = async (organizationId) => {
-  const users = await prisma.user.findMany({
-    where: { organizationId },
-    include: { role: true },
-    orderBy: { createdAt: 'asc' },
+export const listMembers = (organizationId) =>
+  remember(keys.members(organizationId), TTL.LIST, async () => {
+    const users = await prisma.user.findMany({
+      where: { organizationId },
+      include: { role: true },
+      orderBy: { createdAt: 'asc' },
+    })
+    return users.map(serializeMember)
   })
-  return users.map(serializeMember)
-}
+
+// A role change, deactivation or removal must reach requireAuth on the member's next request.
+const invalidateMember = (orgId, memberId) =>
+  Promise.all([invalidateAuthUsers([memberId]), invalidateOrgLists(orgId)])
 
 const findMember = async (organizationId, id) => {
   const member = await prisma.user.findFirst({ where: { id, organizationId }, include: { role: true } })
@@ -46,6 +52,7 @@ export const updateMember = async ({ orgId, org, user: actor, permissions }, mem
   if (!Object.keys(data).length) return serializeMember(member)
 
   const updated = await prisma.user.update({ where: { id: member.id }, data, include: { role: true } })
+  await invalidateMember(orgId, member.id)
   const action =
     data.roleId ? `changed the role of ${member.email} to` : isActive ? 'reactivated' : 'deactivated'
   await logActivity({ organizationId: orgId, actorId: actor.id, action, target: data.roleId ? updated.role.name : member.email })
@@ -57,5 +64,6 @@ export const removeMember = async ({ orgId, user: actor, permissions }, memberId
   assertCanActOn(actor, permissions, member)
   // Their records stay; owner/assignee links are set to null (onDelete: SetNull).
   await prisma.user.delete({ where: { id: member.id } })
+  await invalidateMember(orgId, member.id)
   await logActivity({ organizationId: orgId, actorId: actor.id, action: 'removed', target: member.email })
 }

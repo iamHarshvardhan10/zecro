@@ -3,6 +3,7 @@ import ApiError from '../utils/ApiError.js'
 import { serializeRole } from '../utils/serializers.js'
 import { effectivePermissions } from './auth.service.js'
 import { logActivity } from './activity.service.js'
+import { TTL, invalidateAuthUsers, invalidateOrgLists, keys, remember } from './cache.service.js'
 
 // A user may only grant permissions they hold themselves (prevents privilege escalation).
 export const assertCanGrant = (actorPermissions, permissions) => {
@@ -18,16 +19,17 @@ export const findOrgRole = async (organizationId, roleId, db = prisma) => {
   return role
 }
 
-export const listRoles = async (organizationId) => {
-  const roles = await prisma.role.findMany({
-    where: { organizationId },
-    include: { _count: { select: { users: true } } },
-    orderBy: [{ isSystem: 'desc' }, { createdAt: 'asc' }],
+export const listRoles = (organizationId) =>
+  remember(keys.roles(organizationId), TTL.LIST, async () => {
+    const roles = await prisma.role.findMany({
+      where: { organizationId },
+      include: { _count: { select: { users: true } } },
+      orderBy: [{ isSystem: 'desc' }, { createdAt: 'asc' }],
+    })
+    return roles.map((r) =>
+      serializeRole({ ...r, permissions: effectivePermissions(r) }, { memberCount: r._count.users })
+    )
   })
-  return roles.map((r) =>
-    serializeRole({ ...r, permissions: effectivePermissions(r) }, { memberCount: r._count.users })
-  )
-}
 
 const assertNameFree = async (organizationId, name, exceptId) => {
   const clash = await prisma.role.findFirst({
@@ -41,6 +43,7 @@ export const createRole = async ({ orgId, user, permissions: actorPerms }, data)
   assertCanGrant(actorPerms, data.permissions)
   await assertNameFree(orgId, data.name)
   const role = await prisma.role.create({ data: { ...data, organizationId: orgId } })
+  await invalidateOrgLists(orgId)
   await logActivity({ organizationId: orgId, actorId: user.id, action: 'created the role', target: role.name })
   return serializeRole(role, { memberCount: 0 })
 }
@@ -58,6 +61,9 @@ export const updateRole = async ({ orgId, user, permissions: actorPerms }, roleI
     data,
     include: { _count: { select: { users: true } } },
   })
+  // Everyone holding this role gets the new permissions on their next request.
+  const holders = await prisma.user.findMany({ where: { roleId: role.id }, select: { id: true } })
+  await Promise.all([invalidateAuthUsers(holders.map((u) => u.id)), invalidateOrgLists(orgId)])
   await logActivity({ organizationId: orgId, actorId: user.id, action: 'updated the role', target: updated.name })
   return serializeRole(updated, { memberCount: updated._count.users })
 }
@@ -72,5 +78,6 @@ export const deleteRole = async ({ orgId, user, permissions: actorPerms }, roleI
   }
   // Pending invitations for this role are removed with it (onDelete: Cascade).
   await prisma.role.delete({ where: { id: role.id } })
+  await invalidateOrgLists(orgId)
   await logActivity({ organizationId: orgId, actorId: user.id, action: 'deleted the role', target: role.name })
 }

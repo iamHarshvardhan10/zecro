@@ -22,6 +22,10 @@ const env = {
   INVITE_EXPIRY_DAYS: Number(process.env.INVITE_EXPIRY_DAYS) || 7,
   PAID_PLAN_TRIAL_DAYS: Number(process.env.PAID_PLAN_TRIAL_DAYS) || 14,
 
+  // Optional cache. Leave empty to run without Redis (every read goes to Postgres).
+  REDIS_URL: process.env.REDIS_URL,
+  CACHE_PREFIX: process.env.CACHE_PREFIX || 'zecro:',
+
   SMTP_HOST: process.env.SMTP_HOST,
   SMTP_PORT: Number(process.env.SMTP_PORT) || 587,
   SMTP_SECURE: process.env.SMTP_SECURE === 'true', // true for port 465

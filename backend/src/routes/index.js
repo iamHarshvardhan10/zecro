@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { redisStatus } from '../libs/redis.js'
 import authRoutes from './auth.routes.js'
 import planRoutes from './plan.routes.js'
 import organizationRoutes from './organization.routes.js'
@@ -9,7 +10,7 @@ import roleRoutes from './role.routes.js'
 const router = Router()
 
 router.get('/health', (req, res) => {
-  res.json({ status: 'ok', uptime: process.uptime() })
+  res.json({ status: 'ok', uptime: process.uptime(), cache: redisStatus() })
 })
 
 router.use('/auth', authRoutes)

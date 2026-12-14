@@ -7,6 +7,7 @@ import routes from './src/routes/index.js'
 import notFound from './src/middleware/notFound.js'
 import errorHandler from './src/middleware/errorHandler.js'
 import { isMailConfigured } from './src/mail/mailer.js'
+import { connectRedis, disconnectRedis } from './src/libs/redis.js'
 
 const app = express()
 
@@ -43,6 +44,15 @@ try {
   process.exit(1)
 }
 
+// The cache is optional: without it every read goes to the database.
+if (!env.REDIS_URL) {
+  console.warn('REDIS_URL not set: running without the Redis cache.')
+} else if (await connectRedis()) {
+  console.log('Redis connected')
+} else {
+  console.warn('Redis unreachable: serving from the database and retrying in the background.')
+}
+
 if (!isMailConfigured) {
   console.warn('SMTP not configured: invitation links will be printed here instead of emailed.')
 }
@@ -54,7 +64,7 @@ const server = app.listen(env.PORT, () => {
 const shutdown = (signal) => {
   console.log(`${signal} received, shutting down...`)
   server.close(async () => {
-    await prisma.$disconnect()
+    await Promise.all([prisma.$disconnect(), disconnectRedis()])
     process.exit(0)
   })
 }

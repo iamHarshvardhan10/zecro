@@ -6,6 +6,7 @@ import { uniqueSlug } from '../utils/slugify.js'
 import { serializeMember, serializeOrganization } from '../utils/serializers.js'
 import { findActivePlan, subscriptionFieldsFor } from './plan.service.js'
 import { logActivity } from './activity.service.js'
+import { TTL, getCached, invalidate, keys, setCached } from './cache.service.js'
 
 const SALT_ROUNDS = 12
 // Compared against when the email doesn't exist, so response time doesn't reveal which emails are registered.
@@ -23,6 +24,31 @@ export const buildSession = (user) => ({
 })
 
 const sessionInclude = { role: true, organization: { include: { plan: true } } }
+
+// Loads the signed-in user with role, organization and plan for requireAuth.
+// Cached as two entries (user+role, org+plan) so an organization change clears one key
+// instead of one per member. The password hash is never read here, so it never reaches Redis.
+export const loadAuthUser = async (userId) => {
+  const cachedUser = await getCached(keys.authUser(userId))
+  if (cachedUser) {
+    const cachedOrg = await getCached(keys.org(cachedUser.organizationId))
+    if (cachedOrg) return { ...cachedUser, organization: cachedOrg }
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    omit: { password: true },
+    include: sessionInclude,
+  })
+  if (!user) return null
+
+  const { organization, ...userAndRole } = user
+  await Promise.all([
+    setCached(keys.authUser(userId), userAndRole, TTL.AUTH),
+    setCached(keys.org(organization.id), organization, TTL.AUTH),
+  ])
+  return user
+}
 
 export const assertEmailAvailable = async (email, db = prisma) => {
   const existing = await db.user.findUnique({ where: { email }, select: { id: true } })
@@ -73,5 +99,7 @@ export const login = async ({ email, password }) => {
   // Record the login without re-reading the user and its relations (saves a round trip).
   const lastLoginAt = new Date()
   await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt }, select: { id: true } })
+  // lastLoginAt shows in /me and the members list.
+  await invalidate(keys.authUser(user.id), keys.members(user.organizationId))
   return { ...user, lastLoginAt }
 }
