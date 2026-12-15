@@ -3,15 +3,22 @@
 import {
   ChevronLeft,
   ChevronRight,
+  Clock,
   Loader2,
   MailCheck,
   MessagesSquare,
+  Moon,
   Pencil,
   Plus,
   Send,
+  Sun,
+  Sunrise,
+  Sunset,
   Trash2,
+  UserRound,
+  type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import { ConfirmDialog } from "@/components/dashboard/common/ConfirmDialog";
 import { EmptyState } from "@/components/dashboard/common/EmptyState";
@@ -24,9 +31,46 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { usePermission, useSession } from "@/hooks/useSession";
 import { api } from "@/lib/api";
-import type { DiscussionAssignee, DiscussionDay, DiscussionPoint } from "@/types/discussions";
+import { cn } from "@/lib/utils";
+import type {
+  DiscussionAssignee,
+  DiscussionDay,
+  DiscussionPoint,
+  DiscussionPointInput,
+  PersonRef,
+} from "@/types/discussions";
 
 const AUTO_SCRIBE = "auto";
+const UNASSIGNED = "none";
+
+/** Quick picks for the usual meetings of the day; any other time can be typed in. */
+const TIME_PRESETS = [
+  { label: "Morning", time: "10:00" },
+  { label: "Afternoon", time: "14:00" },
+  { label: "Evening", time: "17:00" },
+  { label: "EOD", time: "18:30" },
+];
+
+/** Sections the day's points are grouped into, by the time they were discussed. */
+type Period = { key: string; label: string; icon: LucideIcon; test: (time: string | null) => boolean };
+const PERIODS: Period[] = [
+  { key: "morning", label: "Morning", icon: Sunrise, test: (t) => !!t && t < "12:00" },
+  { key: "afternoon", label: "Afternoon", icon: Sun, test: (t) => !!t && t >= "12:00" && t < "17:00" },
+  { key: "evening", label: "Evening / EOD", icon: Sunset, test: (t) => !!t && t >= "17:00" },
+  { key: "none", label: "No time set", icon: Moon, test: (t) => !t },
+];
+
+/** Current local time as "HH:MM". */
+function nowTime() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+/** "18:30" → "6:30 PM" */
+function formatTime(hhmm: string) {
+  const [h, m] = hhmm.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
 
 /** Today in the user's own timezone, as "YYYY-MM-DD". */
 function localToday() {
@@ -78,6 +122,7 @@ function DiscussionPointsCard() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [assignees, setAssignees] = useState<DiscussionAssignee[] | null>(null);
+  const [members, setMembers] = useState<PersonRef[] | null>(null);
   const [confirmSend, setConfirmSend] = useState(false);
 
   // Switching days clears what was shown for the previous one; the effect below loads the new day.
@@ -108,6 +153,21 @@ function DiscussionPointsCard() {
     if (!canManage || assignees) return;
     api.discussionAssignees().then(setAssignees, () => setAssignees([]));
   }, [canManage, assignees]);
+
+  // Members a point can be assigned to (whoever can edit the day).
+  const canEdit = day?.canEdit ?? false;
+  useEffect(() => {
+    if (!canEdit || members) return;
+    api.discussionMembers().then(setMembers, () => setMembers([]));
+  }, [canEdit, members]);
+
+  // Points grouped by part of the day, numbered through the whole day.
+  const groups = useMemo(() => {
+    const numbered = (day?.points ?? []).map((point, index) => ({ point, number: index + 1 }));
+    return PERIODS.map((period) => ({ period, items: numbered.filter(({ point }) => period.test(point.time)) })).filter(
+      (g) => g.items.length,
+    );
+  }, [day]);
 
   /** Runs a write; its result replaces the day. Returns false on failure. */
   const run = async (action: () => Promise<DiscussionDay>) => {
@@ -231,18 +291,33 @@ function DiscussionPointsCard() {
 
           {/* Points */}
           {day.points.length ? (
-            <ol className="divide-y divide-border">
-              {day.points.map((point, index) => (
-                <PointItem
-                  key={point.id}
-                  point={point}
-                  index={index}
-                  editable={day.canEdit}
-                  onSave={(content) => run(() => api.updateDiscussionPoint(point.id, content))}
-                  onDelete={() => run(() => api.deleteDiscussionPoint(point.id))}
-                />
+            <div className="grid gap-5">
+              {groups.map(({ period, items }) => (
+                <section key={period.key} aria-label={period.label} className="grid gap-2">
+                  <h3 className="flex items-center gap-2 text-xs font-medium tracking-wide text-ink-muted uppercase">
+                    <period.icon className="size-3.5" aria-hidden />
+                    {period.label}
+                    <span className="font-normal normal-case text-ink-subtle">
+                      · {items.length} point{items.length === 1 ? "" : "s"}
+                    </span>
+                  </h3>
+                  <ol className="divide-y divide-border">
+                    {items.map(({ point, number }) => (
+                      <PointItem
+                        key={point.id}
+                        point={point}
+                        number={number}
+                        editable={day.canEdit}
+                        members={members}
+                        currentUserId={user.id}
+                        onSave={(input) => run(() => api.updateDiscussionPoint(point.id, input))}
+                        onDelete={() => run(() => api.deleteDiscussionPoint(point.id))}
+                      />
+                    ))}
+                  </ol>
+                </section>
               ))}
-            </ol>
+            </div>
           ) : (
             !day.canEdit && (
               <EmptyState
@@ -257,7 +332,13 @@ function DiscussionPointsCard() {
             )
           )}
 
-          {day.canEdit && <AddPointForm onAdd={(content) => run(() => api.addDiscussionPoint(date, content))} />}
+          {day.canEdit && (
+            <AddPointForm
+              members={members}
+              currentUserId={user.id}
+              onAdd={(input) => run(() => api.addDiscussionPoint(date, input))}
+            />
+          )}
 
           {actionError && (
             <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
@@ -305,23 +386,113 @@ function DiscussionPointsCard() {
   );
 }
 
-function AddPointForm({ onAdd }: { onAdd: (content: string) => Promise<boolean> }) {
+type MemberPickerProps = { members: PersonRef[] | null; currentUserId: string };
+
+/** Time of the discussion (with quick picks) and the employee it's assigned to. */
+function TimeAndAssignee({
+  time,
+  onTime,
+  assigneeId,
+  onAssignee,
+  members,
+  currentUserId,
+  current,
+}: MemberPickerProps & {
+  time: string;
+  onTime: (time: string) => void;
+  assigneeId: string;
+  onAssignee: (id: string) => void;
+  /** The point's current assignee, shown even before the member list loads. */
+  current?: PersonRef | null;
+}) {
+  const people = members ?? (current ? [current] : []);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-1.5">
+        <Clock className="size-3.5 text-ink-muted" aria-hidden />
+        <Input
+          type="time"
+          aria-label="Time of discussion"
+          required
+          value={time}
+          onChange={(e) => onTime(e.target.value)}
+          className="h-8 w-28 text-xs"
+        />
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {TIME_PRESETS.map((preset) => (
+          <button
+            key={preset.label}
+            type="button"
+            onClick={() => onTime(preset.time)}
+            className={cn(
+              "rounded-full border px-2.5 py-1 text-[11px] transition-colors",
+              time === preset.time
+                ? "border-transparent bg-brand-purple-soft text-[#7a3fc4]"
+                : "border-border text-ink-muted hover:bg-surface",
+            )}
+          >
+            {preset.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-1.5 sm:ml-auto">
+        <UserRound className="size-3.5 text-ink-muted" aria-hidden />
+        <SelectField
+          aria-label="Assign to"
+          className="h-8 w-48 text-xs"
+          value={assigneeId}
+          onChange={onAssignee}
+          options={[
+            { value: UNASSIGNED, label: "Not assigned" },
+            ...people.map((m) => ({ value: m.id, label: m.id === currentUserId ? `${m.name} (you)` : m.name })),
+          ]}
+        />
+      </div>
+    </div>
+  );
+}
+
+function AddPointForm({
+  onAdd,
+  members,
+  currentUserId,
+}: MemberPickerProps & { onAdd: (input: DiscussionPointInput) => Promise<boolean> }) {
   const [content, setContent] = useState("");
+  const [time, setTime] = useState(nowTime);
+  const [assigneeId, setAssigneeId] = useState(UNASSIGNED);
   const [pending, setPending] = useState(false);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!content.trim() || pending) return;
+    if (!content.trim() || !time || pending) return;
     setPending(true);
-    if (await onAdd(content.trim())) setContent("");
+    const added = await onAdd({
+      content: content.trim(),
+      time,
+      assigneeId: assigneeId === UNASSIGNED ? null : assigneeId,
+    });
+    // Keep the time so several points from the same meeting go in quickly.
+    if (added) {
+      setContent("");
+      setAssigneeId(UNASSIGNED);
+    }
     setPending(false);
   };
 
   return (
-    <form onSubmit={submit} className="grid gap-2">
+    <form onSubmit={submit} className="grid gap-2 rounded-xl border border-border p-3">
+      <TimeAndAssignee
+        time={time}
+        onTime={setTime}
+        assigneeId={assigneeId}
+        onAssignee={setAssigneeId}
+        members={members}
+        currentUserId={currentUserId}
+      />
       <Textarea
         aria-label="New discussion point"
-        placeholder="What was discussed? e.g. Client demo moved to Thursday; Rahul to update the deck."
+        placeholder="What was discussed? e.g. Client demo moved to Thursday; deck to be updated."
         value={content}
         onChange={(e) => setContent(e.target.value)}
         onKeyDown={submitOnModEnter}
@@ -330,7 +501,7 @@ function AddPointForm({ onAdd }: { onAdd: (content: string) => Promise<boolean> 
       />
       <div className="flex items-center justify-between">
         <span className="text-xs text-ink-subtle">Ctrl + Enter to add</span>
-        <Button type="submit" size="sm" variant="outline" disabled={!content.trim() || pending}>
+        <Button type="submit" size="sm" variant="outline" disabled={!content.trim() || !time || pending}>
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Plus />} Add point
         </Button>
       </div>
@@ -338,36 +509,59 @@ function AddPointForm({ onAdd }: { onAdd: (content: string) => Promise<boolean> 
   );
 }
 
-type PointItemProps = {
+type PointItemProps = MemberPickerProps & {
   point: DiscussionPoint;
-  index: number;
+  number: number;
   editable: boolean;
-  onSave: (content: string) => Promise<boolean>;
+  onSave: (input: DiscussionPointInput) => Promise<boolean>;
   onDelete: () => Promise<boolean>;
 };
 
-function PointItem({ point, index, editable, onSave, onDelete }: PointItemProps) {
+function PointItem({ point, number, editable, members, currentUserId, onSave, onDelete }: PointItemProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(point.content);
+  const [time, setTime] = useState(point.time ?? "");
+  const [assigneeId, setAssigneeId] = useState(point.assignee?.id ?? UNASSIGNED);
   const [pending, setPending] = useState(false);
+
+  const startEditing = () => {
+    setDraft(point.content);
+    setTime(point.time ?? nowTime());
+    setAssigneeId(point.assignee?.id ?? UNASSIGNED);
+    setEditing(true);
+  };
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (!draft.trim()) return;
+    if (!draft.trim() || !time) return;
     setPending(true);
-    if (await onSave(draft.trim())) setEditing(false);
+    const saved = await onSave({
+      content: draft.trim(),
+      time,
+      assigneeId: assigneeId === UNASSIGNED ? null : assigneeId,
+    });
+    if (saved) setEditing(false);
     setPending(false);
   };
 
   return (
     <li className="group flex gap-3 py-3 first:pt-0 last:pb-0">
       <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-purple-soft text-xs font-medium text-[#7a3fc4]">
-        {index + 1}
+        {number}
       </span>
       {editing ? (
         <form onSubmit={save} className="grid flex-1 gap-2">
+          <TimeAndAssignee
+            time={time}
+            onTime={setTime}
+            assigneeId={assigneeId}
+            onAssignee={setAssigneeId}
+            members={members}
+            currentUserId={currentUserId}
+            current={point.assignee}
+          />
           <Textarea
-            aria-label={`Edit point ${index + 1}`}
+            aria-label={`Edit point ${number}`}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={submitOnModEnter}
@@ -376,18 +570,10 @@ function PointItem({ point, index, editable, onSave, onDelete }: PointItemProps)
             autoFocus
           />
           <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setDraft(point.content);
-                setEditing(false);
-              }}
-            >
+            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={!draft.trim() || pending}>
+            <Button type="submit" size="sm" disabled={!draft.trim() || !time || pending}>
               {pending && <Loader2 className="animate-spin" aria-hidden />} Save
             </Button>
           </div>
@@ -396,22 +582,28 @@ function PointItem({ point, index, editable, onSave, onDelete }: PointItemProps)
         <>
           <div className="min-w-0 flex-1">
             <p className="text-sm whitespace-pre-wrap wrap-break-word text-ink">{point.content}</p>
-            {point.author && <p className="mt-0.5 text-xs text-ink-subtle">Added by {point.author.name}</p>}
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-subtle">
+              {point.time && (
+                <span className="flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-ink-muted">
+                  <Clock className="size-3" aria-hidden />
+                  {formatTime(point.time)}
+                </span>
+              )}
+              {point.assignee && (
+                <span className="flex items-center gap-1.5 text-ink">
+                  <UserAvatar name={point.assignee.name} size="sm" />
+                  {point.assignee.id === currentUserId ? "You" : point.assignee.name}
+                </span>
+              )}
+              {point.author && <span>Added by {point.author.name}</span>}
+            </div>
           </div>
           {editable && (
             <div className="flex shrink-0 gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`Edit point ${index + 1}`}
-                onClick={() => {
-                  setDraft(point.content);
-                  setEditing(true);
-                }}
-              >
+              <Button variant="ghost" size="icon-xs" aria-label={`Edit point ${number}`} onClick={startEditing}>
                 <Pencil />
               </Button>
-              <Button variant="ghost" size="icon-xs" aria-label={`Delete point ${index + 1}`} onClick={onDelete}>
+              <Button variant="ghost" size="icon-xs" aria-label={`Delete point ${number}`} onClick={onDelete}>
                 <Trash2 />
               </Button>
             </div>
@@ -421,3 +613,4 @@ function PointItem({ point, index, editable, onSave, onDelete }: PointItemProps)
     </li>
   );
 }
+

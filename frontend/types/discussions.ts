@@ -3,8 +3,12 @@ export type PersonRef = { id: string; name: string };
 export type DiscussionPoint = {
   id: string;
   content: string;
+  /** When it was discussed, 24-hour "HH:MM". Null on points saved before times existed. */
+  time: string | null;
   position: number;
   author: PersonRef | null;
+  /** Employee assigned to follow up on the point. */
+  assignee: PersonRef | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -27,6 +31,8 @@ export type DiscussionDay = {
 };
 
 export type DiscussionAssignee = PersonRef & { email: string };
+
+export type DiscussionPointInput = { content: string; time: string; assigneeId: string | null };
 
 export type DiscussionExportLayout = "single" | "daily";
 

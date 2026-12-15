@@ -13,7 +13,9 @@ import type {
   DiscussionAssignee,
   DiscussionDay,
   DiscussionExportLayout,
+  DiscussionPointInput,
   DiscussionSendResult,
+  PersonRef,
 } from "@/types/discussions";
 import type { MyProfileInput, TeamMember, TeamMemberAdminInput, TeamMemberDetail } from "@/types/team";
 
@@ -138,10 +140,12 @@ export const api = {
     request<{ members: DiscussionAssignee[] }>("GET", "/discussions/assignees").then((r) => r.members),
   setDiscussionScribe: (date: string, userId: string | null) =>
     request<{ day: DiscussionDay }>("PUT", `/discussions/${date}/scribe`, { userId }).then((r) => r.day),
-  addDiscussionPoint: (date: string, content: string) =>
-    request<{ day: DiscussionDay }>("POST", `/discussions/${date}/points`, { content }).then((r) => r.day),
-  updateDiscussionPoint: (id: string, content: string) =>
-    request<{ day: DiscussionDay }>("PATCH", `/discussions/points/${id}`, { content }).then((r) => r.day),
+  discussionMembers: () =>
+    request<{ members: PersonRef[] }>("GET", "/discussions/members").then((r) => r.members),
+  addDiscussionPoint: (date: string, point: DiscussionPointInput) =>
+    request<{ day: DiscussionDay }>("POST", `/discussions/${date}/points`, point).then((r) => r.day),
+  updateDiscussionPoint: (id: string, point: DiscussionPointInput) =>
+    request<{ day: DiscussionDay }>("PATCH", `/discussions/points/${id}`, point).then((r) => r.day),
   deleteDiscussionPoint: (id: string) =>
     request<{ day: DiscussionDay }>("DELETE", `/discussions/points/${id}`).then((r) => r.day),
   sendDiscussionSummary: (date: string) => request<DiscussionSendResult>("POST", `/discussions/${date}/send`),

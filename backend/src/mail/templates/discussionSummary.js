@@ -6,10 +6,21 @@ const escapeHtml = (s) =>
 // Keep the line breaks the note-taker typed.
 const multiline = (s) => escapeHtml(s).replace(/\r?\n/g, '<br />')
 
+// "18:30" → "6:30 PM"
+export const formatTime = (hhmm) => {
+  if (!hhmm) return ''
+  const [h, m] = hhmm.split(':').map(Number)
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
+
+// "Time · Assigned to X", leaving out whichever is missing.
+const pointMeta = (p) =>
+  [formatTime(p.time), p.assigneeName && `Assigned to ${p.assigneeName}`].filter(Boolean).join(' · ')
+
 /**
  * Daily discussion summary sent to every active member of the organization.
  * `date` is a DB DATE (midnight UTC), so it is formatted in UTC to avoid showing the day before.
- * `points` is [{ content, authorName }] in meeting order.
+ * `points` is [{ content, time, authorName, assigneeName }] in meeting order.
  */
 export const discussionSummaryEmail = ({ organizationName, date, scribeName, senderName, points, dashboardUrl }) => {
   const app = env.APP_NAME
@@ -30,7 +41,10 @@ export const discussionSummaryEmail = ({ organizationName, date, scribeName, sen
     longDate,
     `Recorded by ${recordedBy} · ${count}`,
     '',
-    ...points.map((p, i) => `${i + 1}. ${p.content.replace(/\r?\n/g, '\n   ')}`),
+    ...points.map((p, i) => {
+      const meta = pointMeta(p)
+      return `${i + 1}. ${p.content.replace(/\r?\n/g, '\n   ')}${meta ? `\n   (${meta})` : ''}`
+    }),
     '',
     `View in ${app}: ${dashboardUrl}`,
     '',
@@ -45,7 +59,11 @@ export const discussionSummaryEmail = ({ organizationName, date, scribeName, sen
                   <span style="display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:12px;background:#f3e8ff;color:#6d28d9;font-size:12px;font-weight:700;">${i + 1}</span>
                 </td>
                 <td valign="top" style="padding:14px 0;border-top:1px solid #eef0f3;font-size:15px;line-height:1.6;color:#1f2937;">
-                  ${multiline(p.content)}
+                  ${multiline(p.content)}${
+                    pointMeta(p)
+                      ? `<br /><span style="font-size:12px;color:#6b7280;">${escapeHtml(pointMeta(p))}</span>`
+                      : ''
+                  }
                 </td>
               </tr>`,
     )
@@ -82,7 +100,7 @@ export const discussionSummaryEmail = ({ organizationName, date, scribeName, sen
           </td></tr>
           <tr><td style="padding:16px 32px 0;">
             <p style="margin:0 0 4px;font-size:15px;line-height:1.6;color:#4b5563;">
-              Hello team, here is a summary of the points discussed in today's meeting.
+              Hello team, here is a summary of the points discussed today.
             </p>
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;">${rows}
             </table>

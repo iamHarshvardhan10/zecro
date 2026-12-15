@@ -28,4 +28,10 @@ export const pointSchema = z.object({
     .trim()
     .min(1, 'Write the discussion point')
     .max(2000, 'Keep each point under 2000 characters'),
+  // When it was discussed, 24-hour "HH:MM". A day can have several meetings (morning, evening, EOD…).
+  time: z
+    .string({ error: 'Choose the time of the discussion' })
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Invalid time, expected HH:MM'),
+  // Employee assigned to the point; null for nobody.
+  assigneeId: z.uuid({ error: 'Invalid member' }).nullable().default(null),
 })

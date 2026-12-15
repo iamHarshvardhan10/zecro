@@ -241,6 +241,7 @@ model User {
   notifications    Notification[]
   discussionDays   DiscussionDay[]   @relation("DiscussionScribe")
   discussionPoints DiscussionPoint[] @relation("DiscussionPointAuthor")
+  assignedDiscussionPoints DiscussionPoint[] @relation("DiscussionPointAssignee")
   profile          MemberProfile?    @relation("ProfileUser")
   directReports    MemberProfile[]   @relation("ProfileManager")
 
@@ -438,7 +439,9 @@ model DiscussionPoint {
   organizationId String
   dayId          String
   authorId       String?
+  assigneeId     String? // employee responsible for following up on the point
   content        String
+  time           String?  @db.VarChar(5) // "HH:MM" (24h) when it was discussed; null on points made before times existed
   position       Int // order within the day, 1-based
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -446,10 +449,12 @@ model DiscussionPoint {
   organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   day          DiscussionDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
   author       User?         @relation("DiscussionPointAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  assignee     User?         @relation("DiscussionPointAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
 
-  @@index([dayId, position])
+  @@index([dayId, time, position])
   @@index([organizationId])
   @@index([authorId])
+  @@index([assigneeId])
 }
 
 // ==================================================================

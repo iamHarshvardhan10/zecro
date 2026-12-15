@@ -12,6 +12,8 @@ const router = Router()
 router.use(requireAuth, requirePermission('discussions.view'))
 
 router.get('/assignees', requirePermission('discussions.manage'), discussions.listAssignees)
+// Members a point can be assigned to; the note-taker needs this without discussions.manage.
+router.get('/members', discussions.listMembers)
 router.get('/export', validate(exportQuery, 'query'), discussions.exportExcel)
 
 router.patch('/points/:id', validate(idParam, 'params'), validate(pointSchema), discussions.updatePoint)

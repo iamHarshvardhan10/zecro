@@ -69,9 +69,14 @@ const effectiveScribe = (day, members, iso) => {
 
 // ---------- Days ----------
 
+// Points in the order they were discussed: by time ("HH:MM" sorts as text), then as added.
+// Points saved before times existed come last.
 const dayInclude = {
   scribe: true,
-  points: { include: { author: true }, orderBy: { position: 'asc' } },
+  points: {
+    include: { author: true, assignee: true },
+    orderBy: [{ time: { sort: 'asc', nulls: 'last' } }, { position: 'asc' }],
+  },
 }
 
 const findDay = (organizationId, date) =>
@@ -118,8 +123,10 @@ const serialize = async (req, date, ctx) => {
     points: (day?.points ?? []).map((p) => ({
       id: p.id,
       content: p.content,
+      time: p.time,
       position: p.position,
       author: personRef(p.author),
+      assignee: personRef(p.assignee),
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
     })),
@@ -134,6 +141,25 @@ export const getDay = (req, date) => serialize(req, date)
 
 // Members who can be chosen as note-taker, in rotation order.
 export const listAssignees = (organizationId) => rotationMembers(organizationId)
+
+// Members a discussion point can be assigned to: every active member, the Owner included, A to Z.
+export const listMembers = (organizationId) =>
+  prisma.user.findMany({
+    where: { organizationId, isActive: true },
+    select: { id: true, name: true },
+    orderBy: { name: 'asc' },
+  })
+
+// The assignee must be an active member of the same organization.
+const checkAssignee = async (organizationId, assigneeId) => {
+  if (!assigneeId) return null
+  const member = await prisma.user.findFirst({
+    where: { id: assigneeId, organizationId, isActive: true },
+    select: { id: true },
+  })
+  if (!member) throw new ApiError(400, 'Assign the point to an active member of your organization')
+  return member.id
+}
 
 // userId null puts the day back on the A–Z rotation.
 export const setScribe = async (req, date, scribeId) => {
@@ -162,10 +188,11 @@ export const setScribe = async (req, date, scribeId) => {
   return serialize(req, date)
 }
 
-export const addPoint = async (req, date, content) => {
+export const addPoint = async (req, date, { content, time, assigneeId }) => {
   const { orgId, user } = req
   const ctx = await loadContext(req, date)
   assertCanEdit(req, ctx.scribe)
+  const assignee = await checkAssignee(orgId, assigneeId)
 
   // Create the day if needed and save its note-taker, so the history doesn't move with the rotation.
   const day = await prisma.discussionDay.upsert({
@@ -176,7 +203,15 @@ export const addPoint = async (req, date, content) => {
 
   const { _max } = await prisma.discussionPoint.aggregate({ where: { dayId: day.id }, _max: { position: true } })
   await prisma.discussionPoint.create({
-    data: { organizationId: orgId, dayId: day.id, authorId: user.id, content, position: (_max.position ?? 0) + 1 },
+    data: {
+      organizationId: orgId,
+      dayId: day.id,
+      authorId: user.id,
+      assigneeId: assignee,
+      content,
+      time,
+      position: (_max.position ?? 0) + 1,
+    },
   })
   return serialize(req, date)
 }
@@ -193,9 +228,10 @@ const findPoint = async (req, id) => {
   return { point, date }
 }
 
-export const updatePoint = async (req, id, content) => {
+export const updatePoint = async (req, id, { content, time, assigneeId }) => {
   const { point, date } = await findPoint(req, id)
-  await prisma.discussionPoint.update({ where: { id: point.id }, data: { content } })
+  const assignee = await checkAssignee(req.orgId, assigneeId)
+  await prisma.discussionPoint.update({ where: { id: point.id }, data: { content, time, assigneeId: assignee } })
   return serialize(req, date)
 }
 
@@ -224,7 +260,12 @@ export const sendSummary = async (req, date) => {
     date: day.date,
     scribeName: scribe?.name,
     senderName: sender.name,
-    points: day.points.map((p) => ({ content: p.content, authorName: p.author?.name })),
+    points: day.points.map((p) => ({
+      content: p.content,
+      time: p.time,
+      authorName: p.author?.name,
+      assigneeName: p.assignee?.name,
+    })),
     dashboardUrl: `${env.CLIENT_URL}/dashboard/discussions`,
   })
 

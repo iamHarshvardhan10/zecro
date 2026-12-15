@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs'
+import { formatTime } from '../mail/templates/discussionSummary.js'
 import ApiError from '../utils/ApiError.js'
 import { listDaysWithPoints, toDbDate } from './discussion.service.js'
 
@@ -50,12 +51,16 @@ const singleSheet = (workbook, days, subtitle, orgName) => {
     { key: 'day', width: 12 },
     { key: 'scribe', width: 22 },
     { key: 'no', width: 5 },
+    { key: 'time', width: 10 },
     { key: 'point', width: 70 },
+    { key: 'assignee', width: 22 },
     { key: 'author', width: 22 },
     { key: 'sent', width: 22 },
   ]
-  addTitle(sheet, `${orgName}: discussion points`, subtitle, 7)
-  styleHeader(sheet.addRow(['Date', 'Day', 'Note-taker', '#', 'Discussion point', 'Added by', 'Summary emailed']))
+  addTitle(sheet, `${orgName}: discussion points`, subtitle, 9)
+  styleHeader(
+    sheet.addRow(['Date', 'Day', 'Note-taker', '#', 'Time', 'Discussion point', 'Assigned to', 'Added by', 'Summary emailed']),
+  )
 
   days.forEach((day, dayIndex) => {
     day.points.forEach((p, i) => {
@@ -64,7 +69,9 @@ const singleSheet = (workbook, days, subtitle, orgName) => {
         day: weekday(day.date),
         scribe: day.scribe?.name ?? '',
         no: i + 1,
+        time: formatTime(p.time),
         point: p.content,
+        assignee: p.assignee?.name ?? '',
         author: p.author?.name ?? '',
         sent: sentOn(day.summarySentAt),
       })
@@ -73,7 +80,7 @@ const singleSheet = (workbook, days, subtitle, orgName) => {
       if (dayIndex % 2 === 1) row.eachCell({ includeEmpty: true }, (cell) => (cell.fill = DAY_FILL))
     })
   })
-  sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4, column: 7 } }
+  sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4, column: 9 } }
 }
 
 const sheetPerDay = (workbook, days, orgName) => {
@@ -81,18 +88,20 @@ const sheetPerDay = (workbook, days, orgName) => {
     // Sheet names: max 31 characters, no / \ ? * [ ] :
     // Rows 1–4: title, note-taker, summary status, blank. Row 5: header (frozen).
     const sheet = workbook.addWorksheet(longDate(day.date), { views: [{ state: 'frozen', ySplit: 5 }] })
-    sheet.columns = [{ width: 5 }, { width: 80 }, { width: 22 }, { width: 20 }]
-    addTitle(sheet, `${orgName}: ${weekday(day.date)}, ${longDate(day.date)}`, `Note-taker: ${day.scribe?.name ?? 'Not assigned'}`, 4)
-    sheet.mergeCells(3, 1, 3, 4)
+    sheet.columns = [{ width: 5 }, { width: 10 }, { width: 80 }, { width: 22 }, { width: 22 }, { width: 20 }]
+    addTitle(sheet, `${orgName}: ${weekday(day.date)}, ${longDate(day.date)}`, `Note-taker: ${day.scribe?.name ?? 'Not assigned'}`, 6)
+    sheet.mergeCells(3, 1, 3, 6)
     sheet.getCell(3, 1).value = `Summary emailed: ${sentOn(day.summarySentAt)}`
     sheet.getCell(3, 1).font = { color: { argb: 'FF6B7280' } }
     sheet.addRow([])
-    styleHeader(sheet.addRow(['#', 'Discussion point', 'Added by', 'Added at']))
+    styleHeader(sheet.addRow(['#', 'Time', 'Discussion point', 'Assigned to', 'Added by', 'Added at']))
     day.points.forEach((p, i) => {
       styleBody(
         sheet.addRow([
           i + 1,
+          formatTime(p.time),
           p.content,
+          p.assignee?.name ?? '',
           p.author?.name ?? '',
           p.createdAt.toLocaleString('en-IN', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }),
         ]),
