@@ -21,6 +21,12 @@ type KanbanBoardProps<T, C extends string> = {
   onMove: (itemId: string, columnId: C) => void;
   /** Optional per-column summary, e.g. total deal value. */
   renderColumnMeta?: (items: T[]) => ReactNode;
+  /**
+   * "scroll": fixed-width columns in one row that scrolls sideways.
+   * "wrap": columns share the available width; any that don't fit move to the next row,
+   * so the board never scrolls sideways and cards stack downwards.
+   */
+  layout?: "scroll" | "wrap";
 };
 
 const DRAG_MIME = "text/kanban-item";
@@ -37,6 +43,7 @@ export function KanbanBoard<T, C extends string>({
   renderCard,
   onMove,
   renderColumnMeta,
+  layout = "scroll",
 }: KanbanBoardProps<T, C>) {
   const [overColumn, setOverColumn] = useState<C | null>(null);
 
@@ -48,7 +55,13 @@ export function KanbanBoard<T, C extends string>({
   };
 
   return (
-    <div className="flex gap-4 overflow-x-auto pb-2">
+    <div
+      className={cn(
+        layout === "wrap"
+          ? "grid grid-cols-[repeat(auto-fit,minmax(min(100%,13.5rem),1fr))] items-start gap-3"
+          : "flex gap-4 overflow-x-auto pb-2",
+      )}
+    >
       {columns.map((column) => {
         const columnItems = items.filter((item) => getColumnId(item) === column.id);
 
@@ -63,7 +76,8 @@ export function KanbanBoard<T, C extends string>({
             onDragLeave={() => setOverColumn((current) => (current === column.id ? null : current))}
             onDrop={(event) => handleDrop(event, column.id)}
             className={cn(
-              "flex w-72 shrink-0 flex-col gap-3 rounded-2xl bg-surface p-3 transition-colors",
+              "flex flex-col gap-3 rounded-2xl bg-surface p-3 transition-colors",
+              layout === "wrap" ? "min-w-0" : "w-72 shrink-0",
               overColumn === column.id && "bg-brand-purple-soft/60 ring-2 ring-brand-purple/40",
             )}
           >

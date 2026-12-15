@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarOff, Plane, UserRound, Wallet } from "lucide-react";
+import Link from "next/link";
 
 import { DonutChart } from "@/components/dashboard/charts/DonutChart";
 import { DataTable, type Column } from "@/components/dashboard/common/DataTable";
@@ -9,13 +10,14 @@ import { SectionCard } from "@/components/dashboard/common/SectionCard";
 import { StatCard } from "@/components/dashboard/common/StatCard";
 import { StatusPill } from "@/components/dashboard/common/StatusPill";
 import { UserAvatar } from "@/components/dashboard/common/UserAvatar";
+import { buttonVariants } from "@/components/ui/button";
 import { EMPLOYEE_STATUS } from "@/constants/dashboard/status";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/redux/hooks";
 import { selectEmployees, selectLeaveRequests } from "@/redux/slices/hrSlice";
 import type { Employee } from "@/types/dashboard";
 
-import { LeaveRequests } from "./LeaveRequests";
 
 const COLUMNS: Column<Employee>[] = [
   {
@@ -59,7 +61,15 @@ export function HrView() {
 
   return (
     <>
-      <PageHeader title="People" description="Your team directory, time off and payroll at a glance." />
+      <PageHeader
+        title="People"
+        description="Your team directory, time off and payroll at a glance."
+        actions={
+          <Link href="/dashboard/leaves" className={cn(buttonVariants({ variant: "outline" }), "rounded-full")}>
+            <CalendarOff /> Leaves &amp; allowances
+          </Link>
+        }
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Headcount" value={String(employees.length)} change={14.3} hint="vs last year" icon={UserRound} accent="purple" />
@@ -84,7 +94,6 @@ export function HrView() {
         </SectionCard>
       </div>
 
-      <LeaveRequests />
     </>
   );
 }

@@ -39,6 +39,13 @@ export const PERMISSION_GROUPS = [
     ],
   })),
   {
+    module: 'leaves',
+    label: 'Leave approval',
+    permissions: [
+      { key: 'leaves.approve', label: 'Receive leave request emails & approve or reject leave' },
+    ],
+  },
+  {
     module: 'discussions',
     label: 'Daily discussions',
     permissions: [
@@ -72,7 +79,8 @@ export const DEFAULT_ROLES = [
   {
     name: 'Admin',
     description: 'Full access except billing.',
-    permissions: ALL_PERMISSIONS.filter((p) => p !== 'billing.manage'),
+    // Leave requests go only to HR, Managers and the Owner, so Admin doesn't approve leave by default.
+    permissions: ALL_PERMISSIONS.filter((p) => p !== 'billing.manage' && p !== 'leaves.approve'),
   },
   {
     name: 'HR',
@@ -81,6 +89,7 @@ export const DEFAULT_ROLES = [
       'members.view',
       'members.invite',
       ...crud('hr', 'scheduling', 'tasks', 'discussions'),
+      'leaves.approve',
       'crm.view',
       'projects.view',
       'reports.view',
@@ -92,6 +101,7 @@ export const DEFAULT_ROLES = [
     permissions: [
       'members.view',
       ...crud('crm', 'projects', 'tasks', 'proposals', 'scheduling', 'discussions'),
+      'leaves.approve',
       'invoices.view',
       'inventory.view',
       'reports.view',

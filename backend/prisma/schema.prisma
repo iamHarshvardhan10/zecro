@@ -129,6 +129,17 @@ enum LeaveStatus {
   pending
   approved
   rejected
+  cancelled
+}
+
+enum LeaveDuration {
+  full_day
+  half_day
+}
+
+enum HalfDayPeriod {
+  first_half
+  second_half
 }
 
 // ==================================================================
@@ -185,6 +196,7 @@ model Organization {
   products         Product[]
   employees        Employee[]
   leaveRequests    LeaveRequest[]
+  leaveAllowances  LeaveAllowance[]
   activities       Activity[]
   notifications    Notification[]
   discussionDays   DiscussionDay[]
@@ -234,6 +246,10 @@ model User {
   ownedProposals   Proposal[]        @relation("ProposalOwner")
   projects         Project[]         @relation("ProjectTeam")
   assignedTasks    Task[]            @relation("TaskAssignee")
+  createdTasks     Task[]            @relation("TaskCreator")
+  leaveRequests    LeaveRequest[]    @relation("LeaveRequester")
+  reviewedLeaves   LeaveRequest[]    @relation("LeaveReviewer")
+  leaveAllowances  LeaveAllowance[]
   events           CalendarEvent[]   @relation("EventAttendees")
   createdEvents    CalendarEvent[]   @relation("EventCreator")
   expenses         Expense[]
@@ -351,26 +367,37 @@ model Project {
   @@index([clientId])
 }
 
+// Daily work items. Each task belongs to a day (dueDate) and an employee (assignee);
+// the Tasks page shows the signed-in member's tasks for a day and, in a side panel, everyone else's.
 model Task {
   id             String     @id @default(uuid())
   organizationId String
   title          String
-  projectId      String
+  description    String?
+  projectId      String? // optional until the Projects module is wired up
   assigneeId     String?
+  createdById    String?
   status         TaskStatus @default(todo)
   priority       Priority   @default(medium)
+  // The day the task is currently on. Unfinished tasks move forward to the current day on their own;
+  // plannedDate keeps the day they were first planned for, so a task appears on every day from
+  // plannedDate to dueDate and shows how long it has been pending.
   dueDate        DateTime?  @db.Date
+  plannedDate    DateTime?  @db.Date
   tags           String[]
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project      Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
   assignee     User?        @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdBy    User?        @relation("TaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([organizationId, status])
+  @@index([organizationId, dueDate])
   @@index([projectId])
-  @@index([assigneeId])
+  @@index([assigneeId, dueDate])
+  @@index([createdById])
 }
 
 // ==================================================================
@@ -608,29 +635,57 @@ model Employee {
 
   organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user          User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
-  leaveRequests LeaveRequest[]
 
   @@unique([organizationId, email])
   @@index([organizationId, department])
 }
 
+// Leave a member asks for. Days are working days (Mon–Fri) between from and to, or 0.5 for a
+// half day. Approved requests are deducted from the year's allowance; pending ones hold days back
+// so a member can't ask for more than they have left.
 model LeaveRequest {
-  id             String      @id @default(uuid())
+  id             String         @id @default(uuid())
   organizationId String
-  employeeId     String
+  userId         String
   type           LeaveType
-  from           DateTime    @db.Date
-  to             DateTime    @db.Date
-  days           Int
-  status         LeaveStatus @default(pending)
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  duration       LeaveDuration  @default(full_day)
+  halfDayPeriod  HalfDayPeriod? // only for half days
+  from           DateTime       @db.Date
+  to             DateTime       @db.Date // same as from for a half day
+  days           Decimal        @db.Decimal(4, 1)
+  reason         String
+  status         LeaveStatus    @default(pending)
+  reviewedById   String?
+  reviewedAt     DateTime?
+  reviewNote     String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  employee     Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  user         User         @relation("LeaveRequester", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy   User?        @relation("LeaveReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
 
   @@index([organizationId, status])
-  @@index([employeeId])
+  @@index([userId, from])
+  @@index([reviewedById])
+}
+
+// How many days of leave a member gets in a calendar year, set by HR (hr.manage).
+// No row for a year means 0 days: the member can't apply until HR sets it.
+model LeaveAllowance {
+  id             String   @id @default(uuid())
+  organizationId String
+  userId         String
+  year           Int
+  totalDays      Decimal  @db.Decimal(5, 1)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, year])
+  @@index([organizationId, year])
 }
 
 // ==================================================================

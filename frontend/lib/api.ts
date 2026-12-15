@@ -17,6 +17,16 @@ import type {
   DiscussionSendResult,
   PersonRef,
 } from "@/types/discussions";
+import type {
+  LeaveApplyInput,
+  LeaveApplyResult,
+  LeaveBalance,
+  LeaveRequest,
+  LeaveRequestStatus,
+  MemberAllowance,
+  MyLeaves,
+} from "@/types/leaves";
+import type { DailyTask, TaskDay, TaskInput } from "@/types/tasks";
 import type { MyProfileInput, TeamMember, TeamMemberAdminInput, TeamMemberDetail } from "@/types/team";
 
 /** Error thrown for non-2xx responses. `fieldErrors` maps "user.email" → message. */
@@ -157,6 +167,34 @@ export const api = {
   myProfile: () => request<{ member: TeamMemberDetail }>("GET", "/team/me").then((r) => r.member),
   updateMyProfile: (data: MyProfileInput) =>
     request<{ member: TeamMemberDetail }>("PUT", "/team/me", data).then((r) => r.member),
+
+  // Daily tasks (date is "YYYY-MM-DD")
+  /** isToday: the user's current day; unfinished tasks from earlier days are carried onto it first. */
+  taskDay: (date: string, isToday = false) =>
+    request<{ day: TaskDay }>("GET", `/tasks?${new URLSearchParams({ date, today: String(isToday) })}`).then(
+      (r) => r.day,
+    ),
+  taskMembers: () => request<{ members: PersonRef[] }>("GET", "/tasks/members").then((r) => r.members),
+  createTask: (data: TaskInput) => request<{ task: DailyTask }>("POST", "/tasks", data).then((r) => r.task),
+  updateTask: (id: string, data: Partial<TaskInput>) =>
+    request<{ task: DailyTask }>("PATCH", `/tasks/${id}`, data).then((r) => r.task),
+  deleteTask: (id: string) => request<void>("DELETE", `/tasks/${id}`),
+
+  // Leave
+  myLeaves: (year: number) => request<MyLeaves>("GET", `/leaves/me?year=${year}`),
+  applyLeave: (data: LeaveApplyInput) => request<LeaveApplyResult>("POST", "/leaves", data),
+  cancelLeave: (id: string) => request<{ request: LeaveRequest }>("POST", `/leaves/${id}/cancel`).then((r) => r.request),
+  leaveRequests: (year: number, status?: LeaveRequestStatus) =>
+    request<{ requests: LeaveRequest[] }>(
+      "GET",
+      `/leaves/requests?${new URLSearchParams({ year: String(year), ...(status ? { status } : {}) })}`,
+    ).then((r) => r.requests),
+  reviewLeave: (id: string, decision: "approved" | "rejected", note: string | null) =>
+    request<{ request: LeaveRequest }>("POST", `/leaves/${id}/review`, { decision, note }).then((r) => r.request),
+  leaveAllowances: (year: number) =>
+    request<{ year: number; members: MemberAllowance[] }>("GET", `/leaves/allowances?year=${year}`).then((r) => r.members),
+  setLeaveAllowance: (userId: string, year: number, totalDays: number) =>
+    request<{ balance: LeaveBalance }>("PUT", `/leaves/allowances/${userId}`, { year, totalDays }).then((r) => r.balance),
 
   downloadDiscussions: (from: string, to: string, layout: DiscussionExportLayout) =>
     download(`/discussions/export?${new URLSearchParams({ from, to, layout })}`, `discussion-points_${from}_to_${to}.xlsx`),
