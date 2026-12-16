@@ -152,7 +152,7 @@ export type Proposal = {
 /* Scheduling                                                          */
 /* ------------------------------------------------------------------ */
 
-export type EventType = "meeting" | "call" | "site_visit" | "deadline";
+export type EventType = "meeting" | "work" | "deadline" | "call" | "site_visit" | "personal";
 
 export type CalendarEvent = {
   id: ID;

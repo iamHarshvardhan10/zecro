@@ -94,6 +94,16 @@ enum EventType {
   call
   site_visit
   deadline
+  work
+  personal
+}
+
+enum EventRecurrence {
+  none
+  daily
+  weekdays
+  weekly
+  monthly
 }
 
 enum ExpenseCategory {
@@ -245,6 +255,7 @@ model User {
   ownedLeads       Lead[]            @relation("LeadOwner")
   ownedProposals   Proposal[]        @relation("ProposalOwner")
   projects         Project[]         @relation("ProjectTeam")
+  ledProjects      Project[]         @relation("ProjectLead")
   assignedTasks    Task[]            @relation("TaskAssignee")
   createdTasks     Task[]            @relation("TaskCreator")
   leaveRequests    LeaveRequest[]    @relation("LeaveRequester")
@@ -343,11 +354,18 @@ model Lead {
 // Projects & tasks
 // ==================================================================
 
+// Projects are listed for everyone with projects.view, grouped by department (Design, Development,
+// Digital…). department is free text, suggested from existing projects and member profiles.
+// budget/spent are kept for a future Finance view and are never sent to the Projects page.
 model Project {
   id             String        @id @default(uuid())
   organizationId String
   name           String
+  description    String?
+  department     String? // e.g. "Design", "Development", "Digital"
   clientId       String?
+  clientName     String? // free-text client until projects are linked to CRM clients
+  leadId         String?
   status         ProjectStatus @default(planning)
   progress       Int           @default(0) // 0-100
   budget         Decimal       @default(0) @db.Decimal(14, 2)
@@ -360,11 +378,14 @@ model Project {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   client       Client?      @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  lead         User?        @relation("ProjectLead", fields: [leadId], references: [id], onDelete: SetNull)
   team         User[]       @relation("ProjectTeam")
   tasks        Task[]
 
   @@index([organizationId, status])
+  @@index([organizationId, department])
   @@index([clientId])
+  @@index([leadId])
 }
 
 // Daily work items. Each task belongs to a day (dueDate) and an employee (assignee);
@@ -533,24 +554,52 @@ model Proposal {
 // Scheduling
 // ==================================================================
 
-// The frontend's day/start/duration are derived from startsAt/endsAt for the week view.
+// A member's own schedule item: a meeting, a block of work, a deadline, etc. Only its creator sees it.
+// A repeating event is one row; its occurrences are worked out from startsAt, recurrence and
+// recurrenceUntil (in the event's timeZone, so 09:00 stays 09:00 across DST changes).
+// A deadline is a moment: endsAt equals startsAt.
 model CalendarEvent {
-  id             String    @id @default(uuid())
-  organizationId String
-  title          String
-  type           EventType @default(meeting)
-  startsAt       DateTime
-  endsAt         DateTime
-  location       String?
-  createdById    String?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id              String          @id @default(uuid())
+  organizationId  String
+  title           String
+  type            EventType       @default(meeting)
+  description     String?
+  startsAt        DateTime
+  endsAt          DateTime
+  allDay          Boolean         @default(false)
+  timeZone        String          @default("UTC") // IANA zone of the creator, used for emails and repeats
+  location        String?
+  meetingUrl      String?
+  reminders       Int[]           @default([]) // minutes before each occurrence to send a reminder email
+  recurrence      EventRecurrence @default(none)
+  recurrenceUntil DateTime? // last moment an occurrence may start; null = forever
+  sendInvite      Boolean         @default(true) // email a calendar invite on create/change/delete
+  sequence        Int             @default(0) // iCalendar SEQUENCE, bumped on every emailed change
+  completedAt     DateTime? // deadlines and work blocks can be marked done
+  createdById     String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  createdBy    User?        @relation("EventCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  attendees    User[]       @relation("EventAttendees")
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User?            @relation("EventCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  attendees    User[]           @relation("EventAttendees")
+  reminderLogs EventReminderLog[]
 
   @@index([organizationId, startsAt])
+  @@index([createdById, startsAt])
+}
+
+// One row per reminder email sent, so a reminder goes out once even with several servers or restarts.
+model EventReminderLog {
+  id              String   @id @default(uuid())
+  eventId         String
+  occurrenceStart DateTime
+  minutesBefore   Int
+  sentAt          DateTime @default(now())
+
+  event CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, occurrenceStart, minutesBefore])
 }
 
 // ==================================================================
@@ -573,7 +622,6 @@ model Expense {
   submittedBy  User?        @relation(fields: [submittedById], references: [id], onDelete: SetNull)
 
   @@index([organizationId, date])
-  @@index([organizationId, category])
 }
 
 // "spent" is computed by summing approved expenses in the category.
@@ -612,7 +660,6 @@ model Product {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([organizationId, sku])
-  @@index([organizationId, category])
 }
 
 // ==================================================================

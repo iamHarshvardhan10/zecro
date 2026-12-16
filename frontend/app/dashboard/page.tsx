@@ -12,7 +12,6 @@ import { UpcomingEvents } from "@/components/dashboard/modules/overview/Upcoming
 import { Greeting } from "@/components/dashboard/modules/overview/Greeting";
 import { CASH_FLOW } from "@/data/mock/finance";
 import { RECENT_ACTIVITY } from "@/data/mock/operations";
-import { CALENDAR_EVENTS } from "@/data/mock/work";
 
 export default function DashboardOverviewPage() {
   return (
@@ -33,7 +32,7 @@ export default function DashboardOverviewPage() {
         >
           <RevenueAreaChart data={CASH_FLOW} />
         </SectionCard>
-        <UpcomingEvents events={CALENDAR_EVENTS} />
+        <UpcomingEvents />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">

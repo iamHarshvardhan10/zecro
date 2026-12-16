@@ -109,7 +109,9 @@ export const LEAVE_STATUS: Record<LeaveStatus, StatusMeta> = {
 /** Calendar event colours use the brand accents. */
 export const EVENT_TYPE_STYLES: Record<EventType, { label: string; className: string }> = {
   meeting: { label: "Meeting", className: "border-brand-purple bg-brand-purple-soft" },
+  work: { label: "Work", className: "border-amber-400 bg-amber-50" },
+  deadline: { label: "Deadline", className: "border-brand-pink bg-[#fde8f4]" },
   call: { label: "Call", className: "border-brand-blue bg-brand-blue-soft" },
   site_visit: { label: "Site visit", className: "border-brand-lime bg-brand-lime-soft" },
-  deadline: { label: "Deadline", className: "border-brand-pink bg-[#fde8f4]" },
+  personal: { label: "Personal", className: "border-slate-400 bg-slate-100" },
 };

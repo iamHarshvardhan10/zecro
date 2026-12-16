@@ -26,6 +26,8 @@ import type {
   MemberAllowance,
   MyLeaves,
 } from "@/types/leaves";
+import type { ProjectInput, ProjectItem, ProjectList, ProjectMember } from "@/types/projects";
+import type { ScheduleEvent, ScheduleEventInput, ScheduleSaveResult, ScheduleUpcoming } from "@/types/schedule";
 import type { DailyTask, TaskDay, TaskInput } from "@/types/tasks";
 import type { MyProfileInput, TeamMember, TeamMemberAdminInput, TeamMemberDetail } from "@/types/team";
 
@@ -195,6 +197,30 @@ export const api = {
     request<{ year: number; members: MemberAllowance[] }>("GET", `/leaves/allowances?year=${year}`).then((r) => r.members),
   setLeaveAllowance: (userId: string, year: number, totalDays: number) =>
     request<{ balance: LeaveBalance }>("PUT", `/leaves/allowances/${userId}`, { year, totalDays }).then((r) => r.balance),
+
+  // Projects
+  projects: () => request<ProjectList>("GET", "/projects"),
+  projectMembers: () => request<{ members: ProjectMember[] }>("GET", "/projects/members").then((r) => r.members),
+  createProject: (data: ProjectInput) =>
+    request<{ project: ProjectItem }>("POST", "/projects", data).then((r) => r.project),
+  updateProject: (id: string, data: ProjectInput) =>
+    request<{ project: ProjectItem }>("PUT", `/projects/${id}`, data).then((r) => r.project),
+  deleteProject: (id: string) => request<void>("DELETE", `/projects/${id}`),
+
+  // Personal schedule (from/to are ISO timestamps)
+  schedule: (from: string, to: string) =>
+    request<{ events: ScheduleEvent[] }>("GET", `/schedule?${new URLSearchParams({ from, to })}`).then((r) => r.events),
+  scheduleUpcoming: (limit = 5, days = 14) =>
+    request<ScheduleUpcoming>("GET", `/schedule/upcoming?${new URLSearchParams({ limit: String(limit), days: String(days) })}`),
+  createScheduleEvent: (data: ScheduleEventInput) => request<ScheduleSaveResult>("POST", "/schedule", data),
+  updateScheduleEvent: (id: string, data: ScheduleEventInput) => request<ScheduleSaveResult>("PUT", `/schedule/${id}`, data),
+  completeScheduleEvent: (id: string, completed: boolean) =>
+    request<{ event: ScheduleEvent }>("POST", `/schedule/${id}/complete`, { completed }).then((r) => r.event),
+  deleteScheduleEvent: (id: string, notify?: boolean) =>
+    request<{ emailed: boolean }>(
+      "DELETE",
+      `/schedule/${id}${notify === undefined ? "" : `?${new URLSearchParams({ notify: String(notify) })}`}`,
+    ),
 
   downloadDiscussions: (from: string, to: string, layout: DiscussionExportLayout) =>
     download(`/discussions/export?${new URLSearchParams({ from, to, layout })}`, `discussion-points_${from}_to_${to}.xlsx`),

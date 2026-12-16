@@ -10,6 +10,8 @@ import discussionRoutes from './discussion.routes.js'
 import teamRoutes from './team.routes.js'
 import taskRoutes from './task.routes.js'
 import leaveRoutes from './leave.routes.js'
+import scheduleRoutes from './schedule.routes.js'
+import projectRoutes from './project.routes.js'
 
 const router = Router()
 
@@ -27,5 +29,7 @@ router.use('/discussions', discussionRoutes)
 router.use('/team', teamRoutes)
 router.use('/tasks', taskRoutes)
 router.use('/leaves', leaveRoutes)
+router.use('/schedule', scheduleRoutes)
+router.use('/projects', projectRoutes)
 
 export default router

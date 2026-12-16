@@ -32,6 +32,12 @@ const env = {
   SMTP_USER: process.env.SMTP_USER,
   SMTP_PASS: process.env.SMTP_PASS,
   MAIL_FROM: process.env.MAIL_FROM || 'Zecro <no-reply@zecro.app>',
+  // Page colour around the emails: "ink" (dark, default) or "lavender" (soft purple).
+  EMAIL_THEME: process.env.EMAIL_THEME || 'ink',
+
+  // Background jobs (schedule reminder emails). Set to "false" on servers that should only serve
+  // requests; running it on several servers is safe, each reminder is still sent once.
+  ENABLE_JOBS: process.env.ENABLE_JOBS !== 'false',
 }
 
 export default env
