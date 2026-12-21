@@ -46,6 +46,14 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    module: 'attendance',
+    label: 'Attendance',
+    permissions: [
+      { key: 'attendance.view', label: 'See everyone’s check-ins and check-outs' },
+      { key: 'attendance.manage', label: 'Manage office networks (IP allowlist) & attendance settings' },
+    ],
+  },
+  {
     module: 'discussions',
     label: 'Daily discussions',
     permissions: [
@@ -90,6 +98,8 @@ export const DEFAULT_ROLES = [
       'members.invite',
       ...crud('hr', 'scheduling', 'tasks', 'discussions'),
       'leaves.approve',
+      'attendance.view',
+      'attendance.manage',
       'crm.view',
       'projects.view',
       'reports.view',
@@ -102,6 +112,7 @@ export const DEFAULT_ROLES = [
       'members.view',
       ...crud('crm', 'projects', 'tasks', 'proposals', 'scheduling', 'discussions'),
       'leaves.approve',
+      'attendance.view',
       'invoices.view',
       'inventory.view',
       'reports.view',

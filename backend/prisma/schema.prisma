@@ -185,6 +185,8 @@ model Organization {
   website            String?
   address            String?
   planId             String
+  // IANA time zone of the office. Decides which calendar day an attendance check-in belongs to.
+  timeZone           String             @default("Asia/Kolkata")
   subscriptionStatus SubscriptionStatus @default(active)
   currentPeriodEnd   DateTime?
   createdAt          DateTime           @default(now())
@@ -212,6 +214,8 @@ model Organization {
   discussionDays   DiscussionDay[]
   discussionPoints DiscussionPoint[]
   memberProfiles   MemberProfile[]
+  officeNetworks   OfficeNetwork[]
+  attendance       AttendanceRecord[]
 
   @@index([planId])
 }
@@ -271,6 +275,8 @@ model User {
   assignedDiscussionPoints DiscussionPoint[] @relation("DiscussionPointAssignee")
   profile          MemberProfile?    @relation("ProfileUser")
   directReports    MemberProfile[]   @relation("ProfileManager")
+  attendance       AttendanceRecord[]
+  addedNetworks    OfficeNetwork[]   @relation("OfficeNetworkAddedBy")
 
   @@index([organizationId])
   @@index([roleId])
@@ -733,6 +739,50 @@ model LeaveAllowance {
 
   @@unique([userId, year])
   @@index([organizationId, year])
+}
+
+// ==================================================================
+// Attendance
+// ==================================================================
+
+// Public IP addresses (or ranges) of an organization's office internet connections. Members can check
+// in and out only from these. cidr is stored normalized with its prefix: "203.0.113.7/32", "2001:db8::/48".
+model OfficeNetwork {
+  id             String   @id @default(uuid())
+  organizationId String
+  label          String // e.g. "Head office Wi-Fi"
+  cidr           String
+  addedById      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  addedBy      User?        @relation("OfficeNetworkAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, cidr])
+}
+
+// One row per member per day (the day in the organization's time zone): one check-in, then one check-out.
+// The IP and the matching office network are kept with each punch for auditing.
+model AttendanceRecord {
+  id             String    @id @default(uuid())
+  organizationId String
+  userId         String
+  date           DateTime  @db.Date
+  checkInAt      DateTime
+  checkInIp      String
+  checkInNetwork String? // label of the office network it matched
+  checkOutAt     DateTime?
+  checkOutIp     String?
+  checkOutNetwork String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([organizationId, date])
 }
 
 // ==================================================================

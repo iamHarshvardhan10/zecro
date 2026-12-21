@@ -35,6 +35,16 @@ const env = {
   // Page colour around the emails: "ink" (dark, default) or "lavender" (soft purple).
   EMAIL_THEME: process.env.EMAIL_THEME || 'ink',
 
+  // How to find a member's real IP address, for the attendance office-network check.
+  // The Next.js /api rewrite passes X-Forwarded-For through unchanged and adds nothing, so only
+  // entries written by your own reverse proxy / load balancer can be trusted:
+  //   CLIENT_IP_HEADER  a header your edge sets and overwrites itself, e.g. "cf-connecting-ip"
+  //                     (Cloudflare) or "x-real-ip" (nginx: proxy_set_header X-Real-IP $remote_addr).
+  //   TRUST_PROXY_HOPS  else: how many proxies in front of the app append to X-Forwarded-For
+  //                     (1 for a single nginx / load balancer). 0 (default) ignores the header.
+  CLIENT_IP_HEADER: process.env.CLIENT_IP_HEADER?.trim().toLowerCase() || null,
+  TRUST_PROXY_HOPS: Math.max(0, Number(process.env.TRUST_PROXY_HOPS) || 0),
+
   // Background jobs (schedule reminder emails). Set to "false" on servers that should only serve
   // requests; running it on several servers is safe, each reminder is still sent once.
   ENABLE_JOBS: process.env.ENABLE_JOBS !== 'false',

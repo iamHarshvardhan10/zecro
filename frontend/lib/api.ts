@@ -10,6 +10,13 @@ import type {
   Session,
 } from "@/types/auth";
 import type {
+  AttendanceRecord,
+  MyAttendance,
+  OfficeNetwork,
+  OfficeNetworkSettings,
+  TeamAttendanceDay,
+} from "@/types/attendance";
+import type {
   DiscussionAssignee,
   DiscussionDay,
   DiscussionExportLayout,
@@ -197,6 +204,20 @@ export const api = {
     request<{ year: number; members: MemberAllowance[] }>("GET", `/leaves/allowances?year=${year}`).then((r) => r.members),
   setLeaveAllowance: (userId: string, year: number, totalDays: number) =>
     request<{ balance: LeaveBalance }>("PUT", `/leaves/allowances/${userId}`, { year, totalDays }).then((r) => r.balance),
+
+  // Attendance (check-in/out only work from an office network)
+  myAttendance: (month?: string) =>
+    request<MyAttendance>("GET", `/attendance/me${month ? `?${new URLSearchParams({ month })}` : ""}`),
+  checkIn: () => request<{ record: AttendanceRecord }>("POST", "/attendance/check-in").then((r) => r.record),
+  checkOut: () => request<{ record: AttendanceRecord }>("POST", "/attendance/check-out").then((r) => r.record),
+  teamAttendance: (date?: string) =>
+    request<TeamAttendanceDay>("GET", `/attendance/team${date ? `?${new URLSearchParams({ date })}` : ""}`),
+  officeNetworks: () => request<OfficeNetworkSettings>("GET", "/attendance/networks"),
+  addOfficeNetwork: (label: string, address: string) =>
+    request<{ network: OfficeNetwork }>("POST", "/attendance/networks", { label, address }).then((r) => r.network),
+  removeOfficeNetwork: (id: string) => request<void>("DELETE", `/attendance/networks/${id}`),
+  setAttendanceTimeZone: (timeZone: string) =>
+    request<{ timeZone: string }>("PUT", "/attendance/settings", { timeZone }).then((r) => r.timeZone),
 
   // Projects
   projects: () => request<ProjectList>("GET", "/projects"),

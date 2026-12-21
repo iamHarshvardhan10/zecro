@@ -54,6 +54,13 @@ if (!env.REDIS_URL) {
   console.warn('Redis unreachable: serving from the database and retrying in the background.')
 }
 
+if (env.isProduction && !env.CLIENT_IP_HEADER && !env.TRUST_PROXY_HOPS) {
+  console.warn(
+    'Attendance: neither CLIENT_IP_HEADER nor TRUST_PROXY_HOPS is set, so members’ real IP addresses ' +
+      'cannot be seen and office-network check-ins are turned off.',
+  )
+}
+
 if (!isMailConfigured) {
   console.warn('SMTP not configured: invitation links will be printed here instead of emailed.')
 }
