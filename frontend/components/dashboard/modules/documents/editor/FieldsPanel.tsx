@@ -72,6 +72,25 @@ const HR_LETTER_FIELDS: FieldRef[] = [
 ];
 const HR_CATEGORIES: DocumentCategory[] = ["offer_letter", "letter", "contract"];
 
+// Filled in by Proposals when it makes a proposal from this template (backend proposal.service.js).
+const PROPOSAL_FIELDS: FieldRef[] = [
+  { key: "proposal_number", label: "Proposal number" },
+  { key: "proposal_title", label: "Proposal title" },
+  { key: "proposal_date", label: "Proposal date" },
+  { key: "valid_until", label: "Valid until" },
+  { key: "client_company", label: "Client company" },
+  { key: "client_name", label: "Client contact" },
+  { key: "client_address", label: "Client address" },
+  { key: "client_gstin", label: "Client GSTIN" },
+  { key: "subtotal", label: "Subtotal" },
+  { key: "discount_total", label: "Discount" },
+  { key: "tax_total", label: "GST total" },
+  { key: "total_amount", label: "Total amount" },
+  { key: "total_words", label: "Total in words" },
+];
+const PRICING_TABLE: FieldRef = { key: "pricing_table", label: "Pricing table" };
+const PROPOSAL_CATEGORIES: DocumentCategory[] = ["proposal", "quotation"];
+
 const TYPE_LABEL = Object.fromEntries(FIELD_TYPES.map((t) => [t.value, t.label])) as Record<FieldType, string>;
 
 /** Side panel of the template designer: the template's fill-in fields, plus built-in ones to insert. */
@@ -191,6 +210,23 @@ export function FieldsPanel({ fields, onChange, editors, activeEditor, activeBan
           </div>
           <div className="flex flex-wrap gap-1.5">
             {[SALARY_TABLE, ...PAYROLL_FIELDS, ...components].map((ref) => (
+              <FieldChip key={ref.key} field={ref} disabled={!editable} onClick={() => insert(ref)} tone="lime" />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {PROPOSAL_CATEGORIES.includes(category) && (
+        <section className="grid gap-2">
+          <div>
+            <h3 className="text-sm font-medium text-ink">Proposal fields</h3>
+            <p className="mt-0.5 text-xs text-ink-muted">
+              Filled in when a proposal is made on the Proposals page. Put the pricing table on a line of its own: it becomes the itemised table with
+              discount, GST by rate and the total.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {[PRICING_TABLE, ...PROPOSAL_FIELDS].map((ref) => (
               <FieldChip key={ref.key} field={ref} disabled={!editable} onClick={() => insert(ref)} tone="lime" />
             ))}
           </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, FolderKanban, Pencil, Trash2, Trophy, XCircle } from "lucide-react";
+import { Building2, FileText, FolderKanban, Pencil, Trash2, Trophy, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -9,6 +9,7 @@ import { StatusPill } from "@/components/dashboard/common/StatusPill";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { usePermission } from "@/hooks/useSession";
 import { api } from "@/lib/api";
 import type { CrmMember, DealDetail } from "@/types/crm";
 
@@ -30,6 +31,7 @@ type Props = {
 };
 
 export function DealSheet({ dealId, version, members, canManage, onClose, onEdit, onWin, onLose, onOpenClient, onChanged }: Props) {
+  const canProposal = usePermission("proposals.view", "proposals.manage");
   const [deal, setDeal] = useState<DealDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -81,6 +83,11 @@ export function DealSheet({ dealId, version, members, canManage, onClose, onEdit
                         <XCircle /> Lost
                       </Button>
                     </>
+                  )}
+                  {isOpen && canProposal && (
+                    <Button size="sm" variant="outline" render={<Link href={`/dashboard/proposals?new=1&deal=${d.id}`} />}>
+                      <FileText /> New proposal
+                    </Button>
                   )}
                   <Button size="sm" variant="outline" onClick={() => onEdit(d)}>
                     <Pencil /> Edit

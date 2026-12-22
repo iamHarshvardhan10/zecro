@@ -10,6 +10,8 @@ import { isMailConfigured } from './src/mail/mailer.js'
 import { connectRedis, disconnectRedis } from './src/libs/redis.js'
 import { startEventReminderJob } from './src/jobs/eventReminders.js'
 import { startInventoryAlertJob } from './src/jobs/inventoryAlerts.js'
+import { startProposalJob } from './src/jobs/proposals.js'
+import { startInvoiceJob } from './src/jobs/invoices.js'
 import { closeRenderer } from './src/services/documentRender.service.js'
 
 const app = express()
@@ -73,15 +75,20 @@ const server = app.listen(env.PORT, () => {
   console.log(`Server running on http://localhost:${env.PORT}`)
 })
 
-// Schedule reminder emails, checked every minute; inventory expiry alerts, hourly.
+// Schedule reminder emails, checked every minute; inventory expiry alerts and proposal expiry /
+// reminders, recurring invoices and overdue invoice reminders, hourly.
 const stopReminders = env.ENABLE_JOBS ? startEventReminderJob() : () => {}
 const stopInventoryAlerts = env.ENABLE_JOBS ? startInventoryAlertJob() : () => {}
+const stopProposals = env.ENABLE_JOBS ? startProposalJob() : () => {}
+const stopInvoices = env.ENABLE_JOBS ? startInvoiceJob() : () => {}
 if (env.ENABLE_JOBS) console.log('Schedule reminder and inventory alert jobs started')
 
 const shutdown = (signal) => {
   console.log(`${signal} received, shutting down...`)
   stopReminders()
   stopInventoryAlerts()
+  stopProposals()
+  stopInvoices()
   server.close(async () => {
     await Promise.all([prisma.$disconnect(), disconnectRedis(), closeRenderer()])
     process.exit(0)

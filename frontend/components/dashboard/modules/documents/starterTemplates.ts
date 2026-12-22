@@ -51,20 +51,30 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
   {
     id: "proposal",
     name: "Proposal",
-    description: "Cover details, scope, timeline, pricing table and sign-off.",
+    description: "Cover, overview, scope, timeline, itemised pricing with GST, terms and sign-off. Filled in by Proposals.",
     category: "proposal",
     page: NORMAL,
     header: LETTERHEAD,
     footer: PAGE_FOOTER,
+    // Filled in by Proposals (backend proposal.service.js); pricing_table becomes the itemised table.
     fields: [
-      field("client_name", "Client name"),
-      field("client_company", "Client company"),
-      field("project_name", "Project name"),
+      field("proposal_number", "Proposal number"),
+      field("proposal_title", "Proposal title"),
+      field("proposal_date", "Proposal date", "date"),
       field("valid_until", "Valid until", "date"),
+      field("client_company", "Client company"),
+      field("client_name", "Client contact"),
+      field("client_address", "Client address", "multiline"),
+      field("client_gstin", "Client GSTIN"),
       field("total_amount", "Total amount", "number"),
+      field("total_words", "Total in words"),
     ],
-    content: `<h1><span style="color: ${ACCENT}">Proposal: ${f("project_name", "Project name")}</span></h1>
-<p>${small(`Prepared for ${f("client_name", "Client name")}, ${f("client_company", "Client company")} · ${f("today", "Today's date")}`)}</p>
+    content: `<p>${small(`Proposal ${f("proposal_number", "Proposal number")} · ${f("proposal_date", "Proposal date")}`)}</p>
+<h1><span style="color: ${ACCENT}">${f("proposal_title", "Proposal title")}</span></h1>
+<table><tbody><tr>
+<td style="${plain}"><p>${small("Prepared for")}</p><p><strong>${f("client_company", "Client company")}</strong></p><p>Attn: ${f("client_name", "Client contact")}</p><p>${f("client_address", "Client address")}</p><p>${small(`GSTIN: ${f("client_gstin", "Client GSTIN")}`)}</p></td>
+<td style="${plain}"><p style="text-align: right">${small("Prepared by")}</p><p style="text-align: right"><strong>${f("org.name", "Organization name")}</strong></p><p style="text-align: right">${f("sender.name", "Your name")}</p><p style="text-align: right">${small(`Valid until ${f("valid_until", "Valid until")}`)}</p></td>
+</tr></tbody></table>
 ${heading("Overview")}
 <p>Thank you for the opportunity to work with ${f("client_company", "Client company")}. This proposal sets out what we will deliver, when, and what it will cost.</p>
 ${heading("Scope of work")}
@@ -77,17 +87,14 @@ ${heading("Timeline")}
 <tr>${cell("Build &amp; launch")}${cell("4 weeks")}${cell("Live project")}</tr>
 </tbody></table>
 ${heading("Investment")}
-<table><tbody>
-<tr><th><p>Item</p></th><th><p style="text-align: right">Amount</p></th></tr>
-<tr>${cell("Design")}<td><p style="text-align: right">₹ 0</p></td></tr>
-<tr>${cell("Development")}<td><p style="text-align: right">₹ 0</p></td></tr>
-<tr><td style="background-color: ${SHADE}"><p><strong>Total</strong></p></td><td style="background-color: ${SHADE}"><p style="text-align: right"><strong>₹ ${f("total_amount", "Total amount")}</strong></p></td></tr>
-</tbody></table>
-<p>${small(`This proposal is valid until ${f("valid_until", "Valid until")}. Prices exclude applicable taxes.`)}</p>
+<p>${f("pricing_table", "Pricing table")}</p>
+${heading("Payment terms")}
+<ul><li><p>50% on acceptance, 50% on delivery.</p></li><li><p>Invoices are payable within 15 days.</p></li></ul>
 ${heading("Acceptance")}
+<p>You can accept this proposal online with the link in our email, or sign below and send us a copy.</p>
 <table><tbody><tr>
 <td style="${plain}"><p>For ${f("org.name", "Organization name")}</p><p></p><p>____________________________</p><p>${f("sender.name", "Your name")}</p></td>
-<td style="${plain}"><p>For ${f("client_company", "Client company")}</p><p></p><p>____________________________</p><p>${f("client_name", "Client name")}</p></td>
+<td style="${plain}"><p>For ${f("client_company", "Client company")}</p><p></p><p>____________________________</p><p>${f("client_name", "Client contact")}</p></td>
 </tr></tbody></table>`,
   },
   {

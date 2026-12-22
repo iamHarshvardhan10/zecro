@@ -74,11 +74,29 @@ enum Priority {
   urgent
 }
 
+// overdue isn't stored: an issued invoice past its due date with money still due is shown as overdue.
 enum InvoiceStatus {
   draft
   sent
+  partially_paid
   paid
-  overdue
+  cancelled
+}
+
+enum PaymentMode {
+  upi
+  bank_transfer
+  cheque
+  cash
+  card
+  other
+}
+
+enum InvoiceFrequency {
+  monthly
+  quarterly
+  half_yearly
+  yearly
 }
 
 enum ProposalStatus {
@@ -87,6 +105,7 @@ enum ProposalStatus {
   viewed
   accepted
   declined
+  expired
 }
 
 enum EventType {
@@ -227,6 +246,12 @@ model Organization {
   inventoryAssets    InventoryAsset[]
   inventorySettings  InventorySettings?
   inventoryAlerts    InventoryAlertLog[]
+  proposalSections   ProposalSection[]
+  proposalSettings   ProposalSettings?
+  invoicePayments    InvoicePayment[]
+  creditNotes        CreditNote[]
+  recurringInvoices  RecurringInvoice[]
+  invoiceSettings    InvoiceSettings?
   employmentRecords  EmploymentRecord[]
   crmActivities      CrmActivity[]
   hrSettings         HrSettings?
@@ -330,6 +355,12 @@ model User {
   createdEmployeeLetters   EmployeeLetter[]   @relation("EmployeeLetterCreator")
   assignedCrmActivities    CrmActivity[]      @relation("CrmActivityAssignee")
   createdCrmActivities     CrmActivity[]      @relation("CrmActivityCreator")
+  proposalVersions         ProposalVersion[]  @relation("ProposalVersionCreator")
+  proposalSections         ProposalSection[]  @relation("ProposalSectionCreator")
+  createdInvoices          Invoice[]          @relation("InvoiceCreator")
+  recordedPayments         InvoicePayment[]   @relation("InvoicePaymentRecorder")
+  createdCreditNotes       CreditNote[]       @relation("CreditNoteCreator")
+  createdRecurringInvoices RecurringInvoice[] @relation("RecurringInvoiceCreator")
 
   @@index([organizationId])
   @@index([roleId])
@@ -385,14 +416,15 @@ model Client {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  owner        User?           @relation("ClientOwner", fields: [ownerId], references: [id], onDelete: SetNull)
-  contacts     ClientContact[]
-  leads        Lead[]
-  projects     Project[]
-  invoices     Invoice[]
-  proposals    Proposal[]
-  activities   CrmActivity[]
+  organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  owner             User?              @relation("ClientOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  contacts          ClientContact[]
+  leads             Lead[]
+  projects          Project[]
+  invoices          Invoice[]
+  proposals         Proposal[]
+  activities        CrmActivity[]
+  recurringInvoices RecurringInvoice[]
 
   @@index([organizationId, status])
   @@index([organizationId, name])
@@ -445,6 +477,7 @@ model Lead {
   owner        User?         @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   client       Client?       @relation(fields: [clientId], references: [id], onDelete: SetNull)
   projects     Project[]     @relation("ProjectDeal")
+  proposals    Proposal[]    @relation("ProposalDeal")
   activities   CrmActivity[]
 
   @@index([organizationId, stage])
@@ -516,12 +549,14 @@ model Project {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  client       Client?      @relation(fields: [clientId], references: [id], onDelete: SetNull)
-  lead         User?        @relation("ProjectLead", fields: [leadId], references: [id], onDelete: SetNull)
-  deal         Lead?        @relation("ProjectDeal", fields: [dealId], references: [id], onDelete: SetNull)
-  team         User[]       @relation("ProjectTeam")
-  tasks        Task[]
+  organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client            Client?            @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  lead              User?              @relation("ProjectLead", fields: [leadId], references: [id], onDelete: SetNull)
+  deal              Lead?              @relation("ProjectDeal", fields: [dealId], references: [id], onDelete: SetNull)
+  team              User[]             @relation("ProjectTeam")
+  tasks             Task[]
+  invoices          Invoice[]
+  recurringInvoices RecurringInvoice[]
 
   @@index([organizationId, status])
   @@index([organizationId, department])
@@ -651,45 +686,297 @@ model DiscussionPoint {
 // Sales documents
 // ==================================================================
 
+// A GST tax invoice to a client. A draft has no number and can be changed; issuing (sending or
+// marking sent) gives it the next number for its financial year (INV/2026-27/0001) and freezes it:
+// seller and buyer details and the rendered document are kept as they were (snapshot). After that it
+// changes only through payments and credit notes.
+//   items: [{ description, details, hsn, quantity, unit, rate, discountPct, gstRate }]
+//   Same state as the seller → CGST + SGST; another state → IGST. The total is rounded to the rupee.
 model Invoice {
   id             String        @id @default(uuid())
   organizationId String
-  number         String
+  number         String? // given when issued
   clientId       String
-  amount         Decimal       @db.Decimal(14, 2)
+  projectId      String?
+  proposalId     String?
+  recurringId    String?
+  title          String? // shown in lists and emails, e.g. "Website – 50% advance"
+  status         InvoiceStatus @default(draft)
   issueDate      DateTime      @db.Date
   dueDate        DateTime      @db.Date
-  status         InvoiceStatus @default(draft)
+  placeOfSupply  String // state
+  items          Json          @default("[]")
+  subtotal       Decimal       @default(0) @db.Decimal(14, 2)
+  discountTotal  Decimal       @default(0) @db.Decimal(14, 2)
+  taxableTotal   Decimal       @default(0) @db.Decimal(14, 2)
+  cgst           Decimal       @default(0) @db.Decimal(14, 2)
+  sgst           Decimal       @default(0) @db.Decimal(14, 2)
+  igst           Decimal       @default(0) @db.Decimal(14, 2)
+  roundOff       Decimal       @default(0) @db.Decimal(6, 2)
+  total          Decimal       @default(0) @db.Decimal(14, 2)
+  amountPaid     Decimal       @default(0) @db.Decimal(14, 2)
+  tdsTotal       Decimal       @default(0) @db.Decimal(14, 2)
+  creditedTotal  Decimal       @default(0) @db.Decimal(14, 2)
+  notes          String?
+  terms          String?
+  seller         Json? // snapshot when issued
+  buyer          Json? // snapshot when issued
+  snapshot       Json? // { content, header, footer, page } when issued
+  token          String        @unique // the client's view link
+  sentAt         DateTime?
+  viewedAt       DateTime?
+  reminderCount  Int           @default(0)
+  lastReminderAt DateTime?
+  cancelledAt    DateTime?
+  createdById    String?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  client       Client       @relation(fields: [clientId], references: [id], onDelete: NoAction)
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client       Client            @relation(fields: [clientId], references: [id], onDelete: NoAction)
+  project      Project?          @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  proposal     Proposal?         @relation(fields: [proposalId], references: [id], onDelete: SetNull)
+  recurring    RecurringInvoice? @relation(fields: [recurringId], references: [id], onDelete: SetNull)
+  createdBy    User?             @relation("InvoiceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  payments     InvoicePayment[]
+  creditNotes  CreditNote[]
 
   @@unique([organizationId, number])
   @@index([organizationId, status])
   @@index([clientId])
+  @@index([projectId])
+  @@index([proposalId])
+  @@index([recurringId])
+  @@index([createdById])
 }
 
-model Proposal {
-  id             String         @id @default(uuid())
+// Money received against an invoice. tds is tax the client deducted at source (it counts as paid).
+model InvoicePayment {
+  id             String      @id @default(uuid())
   organizationId String
-  title          String
-  clientId       String
-  value          Decimal        @db.Decimal(14, 2)
-  status         ProposalStatus @default(draft)
-  sentAt         DateTime?
-  validUntil     DateTime?      @db.Date
-  ownerId        String?
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  invoiceId      String
+  date           DateTime    @db.Date
+  amount         Decimal     @db.Decimal(14, 2)
+  tds            Decimal     @default(0) @db.Decimal(14, 2)
+  mode           PaymentMode @default(bank_transfer)
+  reference      String? // UTR / cheque no.
+  note           String?
+  recordedById   String?
+  createdAt      DateTime    @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  client       Client       @relation(fields: [clientId], references: [id], onDelete: NoAction)
-  owner        User?        @relation("ProposalOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  invoice      Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  recordedBy   User?        @relation("InvoicePaymentRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
 
+  @@index([invoiceId])
+  @@index([organizationId, date])
+  @@index([recordedById])
+}
+
+// Reduces an issued invoice (a correction, a discount after the fact) or cancels it (full amount).
+model CreditNote {
+  id             String   @id @default(uuid())
+  organizationId String
+  invoiceId      String
+  number         String // CN/2026-27/0001
+  date           DateTime @db.Date
+  reason         String
+  items          Json
+  taxableTotal   Decimal  @db.Decimal(14, 2)
+  cgst           Decimal  @default(0) @db.Decimal(14, 2)
+  sgst           Decimal  @default(0) @db.Decimal(14, 2)
+  igst           Decimal  @default(0) @db.Decimal(14, 2)
+  total          Decimal  @db.Decimal(14, 2)
+  createdById    String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invoice      Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  createdBy    User?        @relation("CreditNoteCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, number])
+  @@index([invoiceId])
+  @@index([createdById])
+}
+
+// Makes an invoice for a client every month / quarter / half-year / year (retainers, AMCs).
+model RecurringInvoice {
+  id             String           @id @default(uuid())
+  organizationId String
+  clientId       String
+  projectId      String?
+  title          String
+  items          Json
+  frequency      InvoiceFrequency @default(monthly)
+  nextDate       DateTime         @db.Date // the next invoice's date
+  endDate        DateTime?        @db.Date
+  dueDays        Int              @default(15)
+  autoSend       Boolean          @default(false) // email it straight away, or leave a draft to check
+  active         Boolean          @default(true)
+  notes          String?
+  lastRunAt      DateTime?
+  createdById    String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client       Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  project      Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdBy    User?        @relation("RecurringInvoiceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  invoices     Invoice[]
+
+  @@index([organizationId, active, nextDate])
+  @@index([clientId])
+  @@index([projectId])
+  @@index([createdById])
+}
+
+// One row per organization: the seller details printed on invoices, numbering, bank, reminders.
+model InvoiceSettings {
+  id             String   @id @default(uuid())
+  organizationId String   @unique
+  legalName      String?
+  gstin          String?
+  pan            String?
+  state          String? // decides CGST+SGST vs IGST
+  address        String?
+  email          String?
+  phone          String?
+  bankName       String?
+  accountName    String?
+  accountNumber  String?
+  ifsc           String?
+  branch         String?
+  upiId          String?
+  prefix         String   @default("INV/")
+  nextNumber     Int      @default(1)
+  numberFy       String? // the financial year nextNumber counts in (2026-27)
+  cnPrefix       String   @default("CN/")
+  cnNextNumber   Int      @default(1)
+  cnNumberFy     String?
+  dueDays        Int      @default(15)
+  terms          String?
+  notes          String?
+  templateId     String?
+  emailMessage   String?
+  remindersOn    Boolean  @default(true)
+  reminderDays   Int[]    @default([3, 10, 20]) // days after the due date
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  template     DocumentTemplate? @relation("InvoiceSettingsTemplate", fields: [templateId], references: [id], onDelete: SetNull)
+}
+
+// A proposal to a client (or a prospect on a deal). Each version is a Document made from the
+// organization's proposal template; the client sees the latest *sent* version at /p/<token>, where they
+// accept (typing their name) or decline. Sending moves the deal to "proposal"; accepting marks it won.
+//   draft → sent → viewed → accepted | declined;  sent / viewed → expired after validUntil
+// Revising makes version n+1 (a draft); the link keeps showing the last sent version until it's sent.
+model Proposal {
+  id              String         @id @default(uuid())
+  organizationId  String
+  number          String // PRO-2026-001
+  title           String
+  clientId        String?
+  dealId          String?
+  ownerId         String?
+  templateId      String?
+  recipientName   String? // the person it's addressed to
+  recipientEmail  String?
+  status          ProposalStatus @default(draft)
+  value           Decimal        @default(0) @db.Decimal(14, 2) // latest version's total, GST included
+  validUntil      DateTime?      @db.Date
+  version         Int            @default(1) // latest version number
+  token           String         @unique // the client link; unguessable
+  sentAt          DateTime?
+  firstViewedAt   DateTime?
+  lastViewedAt    DateTime?
+  viewCount       Int            @default(0)
+  respondedAt     DateTime?
+  acceptedName    String? // typed as the signature
+  acceptedEmail   String?
+  acceptedIp      String?
+  acceptedVersion Int?
+  declineReason   String?
+  reminderSentAt  DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client       Client?           @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  deal         Lead?             @relation("ProposalDeal", fields: [dealId], references: [id], onDelete: SetNull)
+  owner        User?             @relation("ProposalOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  template     DocumentTemplate? @relation("ProposalTemplate", fields: [templateId], references: [id], onDelete: SetNull)
+  versions     ProposalVersion[]
+  invoices     Invoice[]
+
+  @@unique([organizationId, number])
   @@index([organizationId, status])
   @@index([clientId])
+  @@index([dealId])
+  @@index([ownerId])
+  @@index([templateId])
+}
+
+// One version of a proposal: its document and the pricing it was built with.
+//   items: [{ description, details, quantity, unit, rate, gstRate, discountPct }]
+model ProposalVersion {
+  id            String    @id @default(uuid())
+  proposalId    String
+  version       Int
+  documentId    String    @unique
+  items         Json      @default("[]")
+  subtotal      Decimal   @default(0) @db.Decimal(14, 2)
+  discountTotal Decimal   @default(0) @db.Decimal(14, 2)
+  taxTotal      Decimal   @default(0) @db.Decimal(14, 2)
+  total         Decimal   @default(0) @db.Decimal(14, 2)
+  builtAt       DateTime  @default(now()) // when the document was last made from the template
+  sentAt        DateTime?
+  createdById   String?
+  createdAt     DateTime  @default(now())
+
+  proposal  Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  document  Document @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  createdBy User?    @relation("ProposalVersionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([proposalId, version])
+  @@index([createdById])
+}
+
+// Reusable proposal content (About us, Terms, Case studies…), inserted from the document editor.
+model ProposalSection {
+  id             String   @id @default(uuid())
+  organizationId String
+  title          String
+  content        String // sanitized editor HTML
+  createdById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User?        @relation("ProposalSectionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([createdById])
+}
+
+// One row per organization, created on first save.
+model ProposalSettings {
+  id             String   @id @default(uuid())
+  organizationId String   @unique
+  prefix         String   @default("PRO-") // PRO-2026-001
+  nextNumber     Int      @default(1)
+  numberYear     Int? // the year nextNumber counts in; a new year starts again at 1
+  validityDays   Int      @default(30)
+  reminderDays   Int      @default(3) // remind the owner when there's no reply after this many days (0 = never)
+  templateId     String?
+  emailMessage   String? // default message when sending
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  template     DocumentTemplate? @relation("ProposalSettingsTemplate", fields: [templateId], references: [id], onDelete: SetNull)
 }
 
 // ==================================================================
@@ -718,10 +1005,13 @@ model DocumentTemplate {
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
-  organization    Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  createdBy       User?             @relation("DocumentTemplateCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  documents       Document[]
-  payrollSettings PayrollSettings[]
+  organization     Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy        User?              @relation("DocumentTemplateCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  documents        Document[]
+  payrollSettings  PayrollSettings[]
+  proposals        Proposal[]         @relation("ProposalTemplate")
+  proposalSettings ProposalSettings[] @relation("ProposalSettingsTemplate")
+  invoiceSettings  InvoiceSettings[]  @relation("InvoiceSettingsTemplate")
 
   @@index([organizationId, category])
   @@index([createdById])
@@ -746,12 +1036,13 @@ model Document {
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
-  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  template     DocumentTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
-  createdBy    User?             @relation("DocumentCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  emails       DocumentEmail[]
-  payslip      Payslip?
-  hrLetter     EmployeeLetter?
+  organization    Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  template        DocumentTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  createdBy       User?             @relation("DocumentCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  emails          DocumentEmail[]
+  payslip         Payslip?
+  hrLetter        EmployeeLetter?
+  proposalVersion ProposalVersion?
 
   @@index([organizationId, updatedAt])
   @@index([organizationId, category])

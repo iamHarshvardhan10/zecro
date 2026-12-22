@@ -380,6 +380,51 @@ export const removeDeal = async (req, id) => {
   logActivity({ organizationId: req.orgId, actorId: req.user.id, action: 'deleted the deal', target: deal.title })
 }
 
+// ---------- Used by other modules (proposals) ----------
+// These act for the organization rather than a signed-in member (e.g. a client accepting a proposal
+// online), so they don't apply the crm.all visibility rules.
+
+const systemReq = (organizationId, userId) => ({ orgId: organizationId, user: { id: userId ?? null }, permissions: new Set([ALL]) })
+
+/** A proposal went out: a deal still at new / qualified moves to "proposal". */
+export const dealProposalSent = async (organizationId, dealId) => {
+  if (!dealId) return
+  await prisma.lead.updateMany({
+    where: { id: dealId, organizationId, stage: { in: ['new', 'qualified'] } },
+    data: { stage: 'proposal', probability: STAGE_PROBABILITY.proposal },
+  })
+}
+
+/** A proposal was accepted: the deal is won and gets its client. Returns { clientCreated } or null. */
+export const dealAccepted = async (organizationId, dealId, userId) => {
+  if (!dealId) return null
+  const deal = await prisma.lead.findFirst({ where: { id: dealId, organizationId } })
+  if (!deal) return null
+  if (deal.stage !== 'won') {
+    await prisma.lead.update({ where: { id: dealId }, data: { stage: 'won', probability: 100, closedAt: new Date(), lostReason: null } })
+  }
+  if (!deal.clientId && !deal.company?.trim()) return null
+  const { clientCreated, deal: won } = await winDeal(systemReq(organizationId, userId ?? deal.ownerId), dealId)
+  return { clientCreated, clientId: won.client?.id ?? null }
+}
+
+/** Adds an activity (or a follow-up, with dueAt) on a client / deal. */
+export const recordActivity = async (organizationId, { type, subject, body, clientId, dealId, dueAt, assigneeId, createdById }) =>
+  prisma.crmActivity.create({
+    data: {
+      organizationId,
+      type,
+      subject: subject.slice(0, 200),
+      body: body ?? null,
+      clientId: clientId ?? null,
+      dealId: dealId ?? null,
+      dueAt: dueAt ?? null,
+      doneAt: dueAt ? null : new Date(),
+      assigneeId: dueAt ? (assigneeId ?? null) : null,
+      createdById: createdById ?? null,
+    },
+  })
+
 // ---------- Activities & follow-ups ----------
 
 const activityInclude = {

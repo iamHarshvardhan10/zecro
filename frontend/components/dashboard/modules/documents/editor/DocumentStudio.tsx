@@ -48,6 +48,7 @@ import { CATEGORY_OPTIONS, DOCUMENT_STATUS_META, errorMessage } from "../documen
 import { NewDocumentDialog } from "../NewDocumentDialog";
 import { DocumentCanvas, useDocumentEditors, type Band } from "./DocumentCanvas";
 import { DocumentSidePanel } from "./DocumentSidePanel";
+import { ProposalSectionsPanel } from "./ProposalSectionsPanel";
 import { FieldsPanel } from "./FieldsPanel";
 import { BUILT_IN_FIELDS, PAGE_FIELDS, isPageField, type FieldRef } from "./fields";
 import { PageSetupDialog } from "./PageSetupDialog";
@@ -431,13 +432,16 @@ function Studio({ loaded }: { loaded: Loaded }) {
                 category={meta.category}
               />
             ) : (
-              <DocumentSidePanel
-                remaining={remaining}
-                fieldDefs={meta.fields}
-                onFill={fill}
-                emails={emails}
-                editable={canManage}
-              />
+              <div className="grid gap-6">
+                <DocumentSidePanel
+                  remaining={remaining}
+                  fieldDefs={meta.fields}
+                  onFill={fill}
+                  emails={emails}
+                  editable={canManage}
+                />
+                {meta.category === "proposal" && <ProposalSectionsPanel editor={editors.content} editable={canManage} />}
+              </div>
             )}
           </aside>
         )}

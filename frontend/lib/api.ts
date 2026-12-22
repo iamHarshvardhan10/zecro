@@ -114,7 +114,31 @@ import type {
   DealInput,
   DealResult,
 } from "@/types/crm";
+import type {
+  BulkResult,
+  ClientBilling,
+  InvoiceDetail,
+  InvoiceInput,
+  InvoiceItem,
+  InvoiceList,
+  InvoiceOptions,
+  InvoiceSettings,
+  PaymentMode,
+  PublicInvoice,
+  Recurring,
+  RecurringInput,
+  Statement,
+} from "@/types/invoices";
 import type { ProjectInput, ProjectItem, ProjectList, ProjectMember } from "@/types/projects";
+import type {
+  ProposalDetail,
+  ProposalInput,
+  ProposalList,
+  ProposalOptions,
+  ProposalSection,
+  ProposalSettings,
+  PublicProposal,
+} from "@/types/proposals";
 import type { ScheduleEvent, ScheduleEventInput, ScheduleSaveResult, ScheduleUpcoming } from "@/types/schedule";
 import type { DailyTask, TaskDay, TaskInput } from "@/types/tasks";
 import type { MyProfileInput, TeamMember, TeamMemberAdminInput, TeamMemberDetail } from "@/types/team";
@@ -522,6 +546,82 @@ export const api = {
   updateActivity: (id: string, data: { subject?: string; body?: string | null; dueAt?: string | null; assigneeId?: string | null; done?: boolean }) =>
     request<{ activity: Activity }>("PATCH", `/crm/activities/${id}`, data).then((r) => r.activity),
   deleteActivity: (id: string) => request<void>("DELETE", `/crm/activities/${id}`),
+
+  // Proposals
+  proposals: () => request<ProposalList>("GET", "/proposals"),
+  proposalOptions: () => request<ProposalOptions>("GET", "/proposals/options"),
+  proposal: (id: string) => request<{ proposal: ProposalDetail }>("GET", `/proposals/${id}`).then((r) => r.proposal),
+  createProposal: (data: ProposalInput) => request<{ proposal: ProposalDetail }>("POST", "/proposals", data).then((r) => r.proposal),
+  updateProposal: (id: string, data: ProposalInput) =>
+    request<{ proposal: ProposalDetail }>("PATCH", `/proposals/${id}`, data).then((r) => r.proposal),
+  deleteProposal: (id: string) => request<void>("DELETE", `/proposals/${id}`),
+  reviseProposal: (id: string) => request<{ proposal: ProposalDetail }>("POST", `/proposals/${id}/revise`).then((r) => r.proposal),
+  sendProposal: (id: string, data: { to: string[]; cc?: string[]; subject?: string | null; message?: string }) =>
+    request<{ delivered: boolean; message: string; proposal: ProposalDetail }>("POST", `/proposals/${id}/send`, data),
+  markProposalSent: (id: string) => request<{ proposal: ProposalDetail }>("POST", `/proposals/${id}/mark-sent`).then((r) => r.proposal),
+  recordProposalOutcome: (id: string, data: { outcome: "accepted" | "declined"; name?: string | null; reason?: string | null }) =>
+    request<{ proposal: ProposalDetail }>("POST", `/proposals/${id}/outcome`, data).then((r) => r.proposal),
+  proposalSettings: () => request<{ settings: ProposalSettings }>("GET", "/proposals/settings").then((r) => r.settings),
+  updateProposalSettings: (data: Partial<ProposalSettings>) =>
+    request<{ settings: ProposalSettings }>("PUT", "/proposals/settings", data).then((r) => r.settings),
+  proposalSections: () => request<{ sections: ProposalSection[] }>("GET", "/proposals/sections").then((r) => r.sections),
+  createProposalSection: (data: { title: string; content: string }) =>
+    request<{ section: ProposalSection }>("POST", "/proposals/sections", data).then((r) => r.section),
+  updateProposalSection: (id: string, data: { title?: string; content?: string }) =>
+    request<{ section: ProposalSection }>("PATCH", `/proposals/sections/${id}`, data).then((r) => r.section),
+  deleteProposalSection: (id: string) => request<void>("DELETE", `/proposals/sections/${id}`),
+
+  // A proposal's client link (no sign-in)
+  publicProposal: (token: string, preview = false) =>
+    request<PublicProposal>("GET", `/public/proposals/${encodeURIComponent(token)}${preview ? "?preview=1" : ""}`),
+  acceptPublicProposal: (token: string, data: { name: string; email?: string | null; agree: true }) =>
+    request<PublicProposal>("POST", `/public/proposals/${encodeURIComponent(token)}/accept`, data),
+  declinePublicProposal: (token: string, reason: string | null) =>
+    request<PublicProposal>("POST", `/public/proposals/${encodeURIComponent(token)}/decline`, { reason }),
+  publicProposalPdfUrl: (token: string) => `/api/public/proposals/${encodeURIComponent(token)}/pdf`,
+
+  // Invoices
+  invoices: (clientId?: string) => request<InvoiceList>("GET", `/invoices${clientId ? `?clientId=${clientId}` : ""}`),
+  invoiceOptions: () => request<InvoiceOptions>("GET", "/invoices/options"),
+  invoice: (id: string) => request<{ invoice: InvoiceDetail }>("GET", `/invoices/${id}`).then((r) => r.invoice),
+  createInvoice: (data: InvoiceInput) => request<{ invoice: InvoiceDetail }>("POST", "/invoices", data).then((r) => r.invoice),
+  updateInvoice: (id: string, data: InvoiceInput) => request<{ invoice: InvoiceDetail }>("PATCH", `/invoices/${id}`, data).then((r) => r.invoice),
+  deleteInvoice: (id: string) => request<void>("DELETE", `/invoices/${id}`),
+  sendInvoice: (id: string, data: { to?: string[]; cc?: string[]; message?: string }) =>
+    request<{ delivered: boolean; message: string; invoice: InvoiceDetail }>("POST", `/invoices/${id}/send`, data),
+  markInvoiceSent: (id: string) => request<{ invoice: InvoiceDetail }>("POST", `/invoices/${id}/mark-sent`).then((r) => r.invoice),
+  downloadInvoice: (id: string) => download(`/invoices/${id}/pdf`, "invoice.pdf"),
+  addInvoicePayment: (id: string, data: { date?: string; amount: number; tds?: number; mode: PaymentMode; reference?: string | null; note?: string | null }) =>
+    request<{ invoice: InvoiceDetail }>("POST", `/invoices/${id}/payments`, data).then((r) => r.invoice),
+  deleteInvoicePayment: (paymentId: string) => request<{ invoice: InvoiceDetail }>("DELETE", `/invoices/payments/${paymentId}`).then((r) => r.invoice),
+  createCreditNote: (id: string, data: { reason: string; full: boolean; items?: InvoiceItem[]; date?: string }) =>
+    request<{ invoice: InvoiceDetail }>("POST", `/invoices/${id}/credit-notes`, data).then((r) => r.invoice),
+  downloadCreditNote: (id: string) => download(`/invoices/credit-notes/${id}/pdf`, "credit-note.pdf"),
+  invoiceFromProposal: (proposalId: string, percent: number) =>
+    request<{ invoice: InvoiceDetail }>("POST", "/invoices/from-proposal", { proposalId, percent }).then((r) => r.invoice),
+  bulkCreateInvoices: (data: { clientIds: string[]; items: InvoiceItem[]; issueDate?: string; dueDays?: number; title?: string | null; notes?: string | null }) =>
+    request<{ created: number; ids: string[] }>("POST", "/invoices/bulk", data),
+  bulkSendInvoices: (ids: string[], markOnly = false) => request<BulkResult>("POST", "/invoices/bulk/send", { ids, markOnly }),
+  invoiceSettings: () => request<{ settings: InvoiceSettings; states: string[] }>("GET", "/invoices/settings"),
+  updateInvoiceSettings: (data: Partial<InvoiceSettings>) =>
+    request<{ settings: InvoiceSettings }>("PUT", "/invoices/settings", data).then((r) => r.settings),
+  billingClients: () => request<{ clients: ClientBilling[] }>("GET", "/invoices/clients").then((r) => r.clients),
+  statement: (clientId: string, from?: string, to?: string) =>
+    request<Statement>("GET", `/invoices/statements/${clientId}?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) })}`),
+  downloadStatement: (clientId: string) => download(`/invoices/statements/${clientId}/pdf`, "statement.pdf"),
+  sendStatement: (clientId: string, data: { to?: string[]; message?: string }) =>
+    request<{ delivered: boolean; message: string }>("POST", `/invoices/statements/${clientId}/send`, data),
+  recurringInvoices: () => request<{ recurring: Recurring[] }>("GET", "/invoices/recurring").then((r) => r.recurring),
+  createRecurring: (data: RecurringInput) => request<{ recurring: Recurring }>("POST", "/invoices/recurring", data).then((r) => r.recurring),
+  updateRecurring: (id: string, data: RecurringInput) =>
+    request<{ recurring: Recurring }>("PATCH", `/invoices/recurring/${id}`, data).then((r) => r.recurring),
+  deleteRecurring: (id: string) => request<void>("DELETE", `/invoices/recurring/${id}`),
+  runRecurring: (id: string) => request<{ invoiceId: string | null; recurring: Recurring }>("POST", `/invoices/recurring/${id}/run`),
+
+  // An invoice's client link (no sign-in)
+  publicInvoice: (token: string, preview = false) =>
+    request<PublicInvoice>("GET", `/public/invoices/${encodeURIComponent(token)}${preview ? "?preview=1" : ""}`),
+  publicInvoicePdfUrl: (token: string) => `/api/public/invoices/${encodeURIComponent(token)}/pdf`,
 };
 
 /** POSTs a file as the raw request body (its type in X-File-Type), for uploads over the JSON size limit. */

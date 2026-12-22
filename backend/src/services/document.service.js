@@ -243,6 +243,9 @@ export const duplicateDocument = async (req, id) => {
 
 export const removeDocument = async (req, id) => {
   const doc = await findDocument(req, id)
+  // A proposal's version is deleted with the proposal, from the Proposals page.
+  const version = await prisma.proposalVersion.findUnique({ where: { documentId: id }, include: { proposal: { select: { number: true } } } })
+  if (version) throw new ApiError(409, `This is version ${version.version} of proposal ${version.proposal.number}. Delete it from Proposals.`)
   await prisma.document.delete({ where: { id } })
   logActivity({ organizationId: req.orgId, actorId: req.user.id, action: 'deleted a document', target: doc.title })
 }

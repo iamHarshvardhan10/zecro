@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderPlus, Globe, Handshake, Mail, Pencil, Phone, Plus, Star, Trash2 } from "lucide-react";
+import { FileText, FolderPlus, Globe, Receipt, Handshake, Mail, Pencil, Phone, Plus, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -34,6 +34,8 @@ type Props = {
 
 export function ClientSheet({ clientId, version, members, canManage, onClose, onEdit, onNewDeal, onOpenDeal, onChanged }: Props) {
   const canCreateProject = usePermission("projects.view", "projects.manage");
+  const canProposal = usePermission("proposals.view", "proposals.manage");
+  const canInvoices = usePermission("invoices.view");
   const [client, setClient] = useState<ClientDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -97,6 +99,16 @@ export function ClientSheet({ clientId, version, members, canManage, onClose, on
                       <Pencil /> Edit
                     </Button>
                   </>
+                )}
+                {canInvoices && (
+                  <Button size="sm" variant="outline" render={<Link href={`/dashboard/invoices?tab=clients&client=${c.id}`} />}>
+                    <Receipt /> Invoices & statement
+                  </Button>
+                )}
+                {canProposal && (
+                  <Button size="sm" variant="outline" render={<Link href={`/dashboard/proposals?new=1&client=${c.id}`} />}>
+                    <FileText /> New proposal
+                  </Button>
                 )}
                 {canCreateProject && (
                   <Button size="sm" variant="outline" onClick={openProject}>
