@@ -1,5 +1,6 @@
 import type { StatusTone } from "@/types";
 import type { HalfDayPeriod, LeaveRequest, LeaveRequestStatus, LeaveType } from "@/types/leaves";
+import type { WeeklyOff } from "@/types/payroll";
 
 export const LEAVE_TYPES: { value: LeaveType; label: string }[] = [
   { value: "vacation", label: "Casual / vacation" },
@@ -34,13 +35,32 @@ export function describeLeaveDates(r: Pick<LeaveRequest, "from" | "to" | "durati
 
 export const formatDays = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
 
-/** Working days (Mon–Fri) from `from` to `to`, both included — the same rule the server uses. */
-export function countWorkingDays(from: string, to: string) {
+/** Which days are worked under each weekly off, for messages. */
+export const WORK_WEEK_LABEL: Record<WeeklyOff, string> = {
+  sat_sun: "Mon–Fri",
+  sun: "Mon–Sat",
+  sun_alt_sat: "Mon–Sat, except the 2nd & 4th Saturdays",
+  sun_odd_sat: "Mon–Sat, except the 1st & 3rd Saturdays",
+};
+
+/** Whether a day is worked under a weekly off — the same rule as the server's payrollCalc.isWorkingDay. */
+function isWorkingDay(d: Date, weeklyOff: WeeklyOff) {
+  const dow = d.getUTCDay();
+  if (dow === 0) return false;
+  if (dow !== 6) return true;
+  if (weeklyOff === "sun") return true;
+  const nth = Math.ceil(d.getUTCDate() / 7);
+  if (weeklyOff === "sun_alt_sat") return nth !== 2 && nth !== 4;
+  if (weeklyOff === "sun_odd_sat") return nth !== 1 && nth !== 3;
+  return false;
+}
+
+/** Working days from `from` to `to`, both included, under the member's weekly off — as the server counts them. */
+export function countWorkingDays(from: string, to: string, weeklyOff: WeeklyOff = "sat_sun") {
   if (!from || !to || to < from) return 0;
   let count = 0;
   for (let d = new Date(`${from}T00:00:00Z`); d <= new Date(`${to}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) {
-    const dow = d.getUTCDay();
-    if (dow !== 0 && dow !== 6) count += 1;
+    if (isWorkingDay(d, weeklyOff)) count += 1;
   }
   return count;
 }

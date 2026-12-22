@@ -1,7 +1,7 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,6 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const session = useAppSelector(selectSession);
   const dispatch = useAppDispatch();
   const router = useRouter();
-  const pathname = usePathname();
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -34,7 +33,10 @@ export function SessionGate({ children }: { children: ReactNode }) {
           // Clear the stale cookie so the proxy doesn't send us straight back here.
           await api.logout().catch(() => {});
           dispatch(signedOut());
-          router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+          // Read the URL here rather than with usePathname(): that hook would stop dynamic dashboard
+          // routes (e.g. /dashboard/documents/[id]) from prerendering their shell.
+          const here = window.location.pathname + window.location.search;
+          router.replace(`/login?next=${encodeURIComponent(here)}`);
         } else {
           setError(err instanceof Error ? err.message : "Could not load your account");
         }
@@ -43,7 +45,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [session, attempt, dispatch, router, pathname]);
+  }, [session, attempt, dispatch, router]);
 
   if (session) return children;
 

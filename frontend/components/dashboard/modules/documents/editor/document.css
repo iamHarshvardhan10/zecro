@@ -1,0 +1,137 @@
+/*
+ * The page as it prints. The .doc rules must match DOCUMENT_CSS in
+ * backend/src/services/documentRender.service.js so the editor looks like the PDF.
+ * The .doc-editor rules are editor-only chrome (field chips, page breaks, table handles…).
+ */
+
+.doc { font-family: Arial, 'Liberation Sans', Helvetica, sans-serif; font-size: 11pt; line-height: 1.5; color: #1a1a1a; overflow-wrap: break-word; }
+.doc p { margin: 0 0 6pt; min-height: 1em; }
+.doc h1, .doc h2, .doc h3, .doc h4 { font-weight: 700; line-height: 1.25; margin: 12pt 0 6pt; }
+.doc h1 { font-size: 22pt; }
+.doc h2 { font-size: 16pt; }
+.doc h3 { font-size: 13pt; }
+.doc h4 { font-size: 11pt; }
+.doc > :first-child { margin-top: 0; }
+.doc ul, .doc ol { margin: 0 0 6pt; padding-left: 22pt; }
+.doc li > p { margin: 0; }
+.doc blockquote { margin: 0 0 6pt; padding-left: 10pt; border-left: 3px solid #d0d0d0; color: #555; }
+.doc hr { border: none; border-top: 1px solid #c8c8c8; margin: 8pt 0; }
+.doc a { color: #1d4ed8; }
+.doc img { max-width: 100%; height: auto; }
+.doc table { border-collapse: collapse; width: 100%; table-layout: fixed; margin: 0 0 8pt; }
+.doc td, .doc th { border: 1px solid #c8c8c8; padding: 4pt 6pt; vertical-align: top; }
+.doc th { background-color: #f3f3f3; font-weight: 700; text-align: left; }
+.doc td > p, .doc th > p { margin: 0; }
+.doc tr { break-inside: avoid; }
+.doc [data-type="page-break"] { break-after: page; page-break-after: always; height: 0; margin: 0; border: 0; }
+
+/* Undo Tailwind's preflight inside the page (browser defaults, as in the PDF). */
+.doc ul { list-style: disc; }
+.doc ul ul { list-style: circle; }
+.doc ol { list-style: decimal; }
+.doc a { text-decoration: underline; }
+.doc img { display: inline-block; }
+.doc strong, .doc b { font-weight: 700; }
+
+/* ---------- Editor chrome ---------- */
+
+.doc-editor .ProseMirror { outline: none; min-height: 100%; }
+.doc-editor .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: #a3a3a3;
+}
+
+.doc-editor span[data-field] {
+  display: inline;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: #efe1fd;
+  color: #6b3fa0;
+  box-shadow: inset 0 0 0 1px #d8b8f8;
+  white-space: nowrap;
+  cursor: grab;
+}
+.doc-editor span[data-field="page"],
+.doc-editor span[data-field="numpages"] { background: #e3efff; color: #2f5f9e; box-shadow: inset 0 0 0 1px #b9d3f8; }
+.doc-editor span[data-field].ProseMirror-selectednode { box-shadow: 0 0 0 2px #9a5be0; }
+
+.doc-editor [data-type="page-break"] {
+  position: relative;
+  height: 20px;
+  margin: 10pt 0;
+  border-top: 1px dashed #b5b5b5;
+}
+.doc-editor [data-type="page-break"]::after {
+  content: "Page break";
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 8px;
+  background: #fff;
+  color: #8a8a8a;
+  font: 500 10px/16px Inter, system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.doc-editor [data-type="page-break"].ProseMirror-selectednode { border-top-color: #9a5be0; }
+
+.doc-editor img.ProseMirror-selectednode,
+.doc-editor [data-resize-handle] ~ img { outline: 2px solid #c48cf5; }
+.doc-editor [data-resize-container] { display: inline-block; position: relative; max-width: 100%; }
+.doc-editor [data-resize-handle] {
+  position: absolute;
+  z-index: 2;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid #9a5be0;
+  border-radius: 3px;
+  background: #fff;
+}
+
+/* Borderless (layout) cells: faint guides on screen only. */
+.doc-editor td[data-borders="none"],
+.doc-editor th[data-borders="none"] { outline: 1px dashed #dcdcdc; outline-offset: -1px; }
+
+.doc-editor .tableWrapper { overflow-x: auto; margin: 0 0 8pt; }
+.doc-editor .tableWrapper table { margin: 0; }
+.doc-editor table { position: relative; }
+.doc-editor td, .doc-editor th { position: relative; }
+.doc-editor .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(196, 140, 245, 0.18);
+  pointer-events: none;
+}
+.doc-editor .column-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  bottom: -2px;
+  width: 4px;
+  background: #c48cf5;
+  pointer-events: none;
+}
+.doc-editor.resize-cursor { cursor: col-resize; }
+
+/* Header / footer areas: faded until you work in them, like Word. */
+.doc-band { position: relative; transition: opacity 0.15s; }
+.doc-band:not(.is-active) { opacity: 0.55; }
+.doc-band:hover { opacity: 1; }
+.doc-band.is-active { opacity: 1; }
+.doc-band-label {
+  position: absolute;
+  left: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #f4f4f2;
+  color: #8a8a8a;
+  font: 500 10px/14px Inter, system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  pointer-events: none;
+}

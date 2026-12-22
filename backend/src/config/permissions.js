@@ -54,6 +54,23 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    module: 'payroll',
+    label: 'Payroll & salary slips',
+    permissions: [
+      { key: 'payroll.view', label: 'See everyone’s salaries and salary slips' },
+      { key: 'payroll.manage', label: 'Set salaries & payroll rules, generate and send salary slips' },
+    ],
+  },
+  {
+    module: 'documents',
+    label: 'Documents & templates',
+    permissions: [
+      { key: 'documents.view', label: 'Open documents & templates and download them' },
+      { key: 'documents.manage', label: 'Design templates, create, import, edit & delete documents' },
+      { key: 'documents.send', label: 'Email documents (PDF + Word) to clients' },
+    ],
+  },
+  {
     module: 'discussions',
     label: 'Daily discussions',
     permissions: [
@@ -74,6 +91,7 @@ const ALL = new Set(ALL_PERMISSIONS)
 export const isValidPermission = (key) => ALL.has(key)
 
 const crud = (...modules) => modules.flatMap((m) => [`${m}.view`, `${m}.manage`])
+const DOCUMENT_PERMISSIONS = ['documents.view', 'documents.manage', 'documents.send']
 
 // Roles every new organization starts with. Only Owner is locked (isSystem);
 // the rest are ordinary roles the organization can rename, edit or delete.
@@ -100,6 +118,9 @@ export const DEFAULT_ROLES = [
       'leaves.approve',
       'attendance.view',
       'attendance.manage',
+      ...DOCUMENT_PERMISSIONS,
+      'payroll.view',
+      'payroll.manage',
       'crm.view',
       'projects.view',
       'reports.view',
@@ -113,6 +134,7 @@ export const DEFAULT_ROLES = [
       ...crud('crm', 'projects', 'tasks', 'proposals', 'scheduling', 'discussions'),
       'leaves.approve',
       'attendance.view',
+      ...DOCUMENT_PERMISSIONS,
       'invoices.view',
       'inventory.view',
       'reports.view',

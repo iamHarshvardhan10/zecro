@@ -152,6 +152,27 @@ enum HalfDayPeriod {
   second_half
 }
 
+enum DocumentCategory {
+  proposal
+  quotation
+  invoice
+  salary_slip
+  offer_letter
+  contract
+  letter
+  other
+}
+
+enum DocumentStatus {
+  draft
+  sent
+}
+
+enum PayslipStatus {
+  draft
+  sent
+}
+
 // ==================================================================
 // Plans, organizations, roles, users, invitations
 // ==================================================================
@@ -192,30 +213,36 @@ model Organization {
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
-  plan             Plan              @relation(fields: [planId], references: [id], onDelete: Restrict)
-  users            User[]
-  roles            Role[]
-  invitations      Invitation[]
-  clients          Client[]
-  leads            Lead[]
-  projects         Project[]
-  tasks            Task[]
-  invoices         Invoice[]
-  proposals        Proposal[]
-  events           CalendarEvent[]
-  expenses         Expense[]
-  budgets          Budget[]
-  products         Product[]
-  employees        Employee[]
-  leaveRequests    LeaveRequest[]
-  leaveAllowances  LeaveAllowance[]
-  activities       Activity[]
-  notifications    Notification[]
-  discussionDays   DiscussionDay[]
-  discussionPoints DiscussionPoint[]
-  memberProfiles   MemberProfile[]
-  officeNetworks   OfficeNetwork[]
-  attendance       AttendanceRecord[]
+  plan              Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
+  users             User[]
+  roles             Role[]
+  invitations       Invitation[]
+  clients           Client[]
+  leads             Lead[]
+  projects          Project[]
+  tasks             Task[]
+  invoices          Invoice[]
+  proposals         Proposal[]
+  events            CalendarEvent[]
+  expenses          Expense[]
+  budgets           Budget[]
+  products          Product[]
+  employees         Employee[]
+  leaveRequests     LeaveRequest[]
+  leaveAllowances   LeaveAllowance[]
+  activities        Activity[]
+  notifications     Notification[]
+  discussionDays    DiscussionDay[]
+  discussionPoints  DiscussionPoint[]
+  memberProfiles    MemberProfile[]
+  officeNetworks    OfficeNetwork[]
+  attendance        AttendanceRecord[]
+  documentTemplates DocumentTemplate[]
+  documents         Document[]
+  documentEmails    DocumentEmail[]
+  payrollSettings   PayrollSettings?
+  employeeSalaries  EmployeeSalary[]
+  payslips          Payslip[]
 
   @@index([planId])
 }
@@ -251,32 +278,38 @@ model User {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  role             Role              @relation(fields: [roleId], references: [id], onDelete: NoAction)
-  sentInvitations  Invitation[]      @relation("InvitedBy")
-  employee         Employee?
-  ownedClients     Client[]          @relation("ClientOwner")
-  ownedLeads       Lead[]            @relation("LeadOwner")
-  ownedProposals   Proposal[]        @relation("ProposalOwner")
-  projects         Project[]         @relation("ProjectTeam")
-  ledProjects      Project[]         @relation("ProjectLead")
-  assignedTasks    Task[]            @relation("TaskAssignee")
-  createdTasks     Task[]            @relation("TaskCreator")
-  leaveRequests    LeaveRequest[]    @relation("LeaveRequester")
-  reviewedLeaves   LeaveRequest[]    @relation("LeaveReviewer")
-  leaveAllowances  LeaveAllowance[]
-  events           CalendarEvent[]   @relation("EventAttendees")
-  createdEvents    CalendarEvent[]   @relation("EventCreator")
-  expenses         Expense[]
-  activities       Activity[]
-  notifications    Notification[]
-  discussionDays   DiscussionDay[]   @relation("DiscussionScribe")
-  discussionPoints DiscussionPoint[] @relation("DiscussionPointAuthor")
-  assignedDiscussionPoints DiscussionPoint[] @relation("DiscussionPointAssignee")
-  profile          MemberProfile?    @relation("ProfileUser")
-  directReports    MemberProfile[]   @relation("ProfileManager")
-  attendance       AttendanceRecord[]
-  addedNetworks    OfficeNetwork[]   @relation("OfficeNetworkAddedBy")
+  organization             Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  role                     Role               @relation(fields: [roleId], references: [id], onDelete: NoAction)
+  sentInvitations          Invitation[]       @relation("InvitedBy")
+  employee                 Employee?
+  ownedClients             Client[]           @relation("ClientOwner")
+  ownedLeads               Lead[]             @relation("LeadOwner")
+  ownedProposals           Proposal[]         @relation("ProposalOwner")
+  projects                 Project[]          @relation("ProjectTeam")
+  ledProjects              Project[]          @relation("ProjectLead")
+  assignedTasks            Task[]             @relation("TaskAssignee")
+  createdTasks             Task[]             @relation("TaskCreator")
+  leaveRequests            LeaveRequest[]     @relation("LeaveRequester")
+  reviewedLeaves           LeaveRequest[]     @relation("LeaveReviewer")
+  leaveAllowances          LeaveAllowance[]
+  events                   CalendarEvent[]    @relation("EventAttendees")
+  createdEvents            CalendarEvent[]    @relation("EventCreator")
+  expenses                 Expense[]
+  activities               Activity[]
+  notifications            Notification[]
+  discussionDays           DiscussionDay[]    @relation("DiscussionScribe")
+  discussionPoints         DiscussionPoint[]  @relation("DiscussionPointAuthor")
+  assignedDiscussionPoints DiscussionPoint[]  @relation("DiscussionPointAssignee")
+  profile                  MemberProfile?     @relation("ProfileUser")
+  directReports            MemberProfile[]    @relation("ProfileManager")
+  attendance               AttendanceRecord[]
+  addedNetworks            OfficeNetwork[]    @relation("OfficeNetworkAddedBy")
+  createdDocumentTemplates DocumentTemplate[] @relation("DocumentTemplateCreator")
+  createdDocuments         Document[]         @relation("DocumentCreator")
+  sentDocumentEmails       DocumentEmail[]    @relation("DocumentEmailSender")
+  salary                   EmployeeSalary?
+  payslips                 Payslip[]          @relation("PayslipEmployee")
+  generatedPayslips        Payslip[]          @relation("PayslipGeneratedBy")
 
   @@index([organizationId])
   @@index([roleId])
@@ -557,6 +590,187 @@ model Proposal {
 }
 
 // ==================================================================
+// Documents (Word-like designer: proposals, salary slips, offer letters…)
+// ==================================================================
+
+// An organization's own design for a kind of document. content/header/footer are HTML from the
+// editor, sanitized on save (src/utils/documentHtml.js). Images live inside the HTML as data: URLs.
+// page:   { size: "A4" | "Letter" | "Legal", orientation: "portrait" | "landscape",
+//           margins: { top, right, bottom, left } }  (millimetres)
+// fields: fill-in fields the template uses, [{ key, label, type: "text" | "multiline" | "number" | "date",
+//           defaultValue }]. In the HTML a field is <span data-field="key">; built-in fields
+//           (org.name, today, sender.name…) are filled in automatically.
+model DocumentTemplate {
+  id             String           @id @default(uuid())
+  organizationId String
+  name           String
+  description    String?
+  category       DocumentCategory @default(other)
+  content        String           @default("")
+  header         String           @default("")
+  footer         String           @default("")
+  page           Json
+  fields         Json             @default("[]")
+  createdById    String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization    Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy       User?             @relation("DocumentTemplateCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  documents       Document[]
+  payrollSettings PayrollSettings[]
+
+  @@index([organizationId, category])
+  @@index([createdById])
+}
+
+// A filled-in document (made from a template, an imported Word file or a blank page), edited and
+// emailed as PDF + DOCX. Same HTML / page / fields shape as DocumentTemplate.
+model Document {
+  id             String           @id @default(uuid())
+  organizationId String
+  templateId     String?
+  title          String
+  category       DocumentCategory @default(other)
+  content        String           @default("")
+  header         String           @default("")
+  footer         String           @default("")
+  page           Json
+  fields         Json             @default("[]")
+  status         DocumentStatus   @default(draft)
+  lastSentAt     DateTime?
+  createdById    String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  template     DocumentTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  createdBy    User?             @relation("DocumentCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  emails       DocumentEmail[]
+  payslip      Payslip?
+
+  @@index([organizationId, updatedAt])
+  @@index([organizationId, category])
+  @@index([templateId])
+  @@index([createdById])
+}
+
+// One row per time a document was emailed, kept as its send history.
+model DocumentEmail {
+  id             String   @id @default(uuid())
+  organizationId String
+  documentId     String
+  to             String[]
+  cc             String[]
+  subject        String
+  message        String?
+  formats        String[] // "pdf", "docx"
+  delivered      Boolean // handed to the SMTP server
+  sentById       String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  document     Document     @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  sentBy       User?        @relation("DocumentEmailSender", fields: [sentById], references: [id], onDelete: SetNull)
+
+  @@index([documentId, createdAt])
+  @@index([organizationId])
+  @@index([sentById])
+}
+
+// ==================================================================
+// Payroll (monthly salary slips)
+// ==================================================================
+
+// One row per organization, created on first save (defaults apply until then).
+// components: the salary components the organization pays and deducts,
+//   [{ key: "basic", label: "Basic", type: "earning" | "deduction" }]. Keys double as the template
+//   field keys the slip fills in.
+// Loss of pay for a month = unpaid leave (types not in paidLeaveTypes; half day = 0.5)
+//   + absences (working day with no check-in and no approved leave, if countAbsences)
+//   + short days (checked in but worked under halfDayHours = 0.5)
+//   + calendar days before the member joined. One day costs monthly gross ÷ 30.
+// Weekly offs (weeklyOff) are paid and never count, except under the sandwich rule.
+model PayrollSettings {
+  id             String      @id @default(uuid())
+  organizationId String      @unique
+  components     Json
+  paidLeaveTypes LeaveType[] @default([vacation, sick, parental])
+  countAbsences  Boolean     @default(true)
+  halfDayHours   Decimal     @default(4) @db.Decimal(4, 2)
+  // "sat_sun" (Mon–Fri week), "sun" (6-day week), "sun_alt_sat" (Sundays + 2nd and 4th Saturdays)
+  // or "sun_odd_sat" (Sundays + 1st and 3rd Saturdays). A member's own rule (EmployeeSalary) wins.
+  weeklyOff      String      @default("sat_sun")
+  // Weekly offs between two full days of loss of pay are deducted too.
+  sandwichRule   Boolean     @default(false)
+  templateId     String? // salary slip design (a DocumentTemplate)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  template     DocumentTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@index([templateId])
+}
+
+// A member's monthly salary: amount per component key ({ basic: 40000, pf: 4800 }) and the bank /
+// tax details printed on the slip. Used for every month until HR changes it.
+// The rule fields override the organization's PayrollSettings for this member; null = the
+// organization's rule (e.g. a member who works Saturdays while the rest of the office doesn't).
+model EmployeeSalary {
+  id             String   @id @default(uuid())
+  organizationId String
+  userId         String   @unique
+  amounts        Json     @default("{}")
+  employeeCode   String?
+  pan            String?
+  bankName       String?
+  bankAccount    String?
+  weeklyOff      String?
+  countAbsences  Boolean?
+  halfDayHours   Decimal? @db.Decimal(4, 2)
+  sandwichRule   Boolean?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+// A member's salary slip for one month: the figures it was generated with (a snapshot) and the
+// editable document it was rendered into. Only sent slips are shown to the member.
+model Payslip {
+  id              String        @id @default(uuid())
+  organizationId  String
+  userId          String
+  year            Int
+  month           Int // 1-12
+  documentId      String?       @unique
+  status          PayslipStatus @default(draft)
+  grossEarnings   Decimal       @db.Decimal(14, 2)
+  totalDeductions Decimal       @db.Decimal(14, 2)
+  netPay          Decimal       @db.Decimal(14, 2)
+  lopDays         Decimal       @db.Decimal(5, 1)
+  lopAmount       Decimal       @db.Decimal(14, 2)
+  breakdown       Json // earnings, deductions and how the loss of pay was counted
+  sentAt          DateTime?
+  generatedById   String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation("PayslipEmployee", fields: [userId], references: [id], onDelete: Cascade)
+  document     Document?    @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  generatedBy  User?        @relation("PayslipGeneratedBy", fields: [generatedById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, year, month])
+  @@index([organizationId, year, month])
+  @@index([generatedById])
+}
+
+// ==================================================================
 // Scheduling
 // ==================================================================
 
@@ -586,9 +800,9 @@ model CalendarEvent {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
-  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  createdBy    User?            @relation("EventCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  attendees    User[]           @relation("EventAttendees")
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User?              @relation("EventCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  attendees    User[]             @relation("EventAttendees")
   reminderLogs EventReminderLog[]
 
   @@index([organizationId, startsAt])
@@ -686,8 +900,8 @@ model Employee {
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
-  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user          User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@unique([organizationId, email])
   @@index([organizationId, department])
@@ -765,18 +979,18 @@ model OfficeNetwork {
 // One row per member per day (the day in the organization's time zone): one check-in, then one check-out.
 // The IP and the matching office network are kept with each punch for auditing.
 model AttendanceRecord {
-  id             String    @id @default(uuid())
-  organizationId String
-  userId         String
-  date           DateTime  @db.Date
-  checkInAt      DateTime
-  checkInIp      String
-  checkInNetwork String? // label of the office network it matched
-  checkOutAt     DateTime?
-  checkOutIp     String?
+  id              String    @id @default(uuid())
+  organizationId  String
+  userId          String
+  date            DateTime  @db.Date
+  checkInAt       DateTime
+  checkInIp       String
+  checkInNetwork  String? // label of the office network it matched
+  checkOutAt      DateTime?
+  checkOutIp      String?
   checkOutNetwork String?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)

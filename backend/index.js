@@ -9,6 +9,7 @@ import errorHandler from './src/middleware/errorHandler.js'
 import { isMailConfigured } from './src/mail/mailer.js'
 import { connectRedis, disconnectRedis } from './src/libs/redis.js'
 import { startEventReminderJob } from './src/jobs/eventReminders.js'
+import { closeRenderer } from './src/services/documentRender.service.js'
 
 const app = express()
 
@@ -24,6 +25,8 @@ app.use(
     credentials: true, // allow cookies (auth) to be sent cross-origin
   })
 )
+// Documents carry their images inline (data: URLs), so their bodies may be larger.
+app.use('/api/documents', express.json({ limit: '16mb' }))
 app.use(express.json({ limit: '1mb' }))
 app.use(express.urlencoded({ extended: true }))
 app.use(cookieParser())
@@ -77,7 +80,7 @@ const shutdown = (signal) => {
   console.log(`${signal} received, shutting down...`)
   stopReminders()
   server.close(async () => {
-    await Promise.all([prisma.$disconnect(), disconnectRedis()])
+    await Promise.all([prisma.$disconnect(), disconnectRedis(), closeRenderer()])
     process.exit(0)
   })
 }

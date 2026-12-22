@@ -13,6 +13,8 @@ import leaveRoutes from './leave.routes.js'
 import scheduleRoutes from './schedule.routes.js'
 import projectRoutes from './project.routes.js'
 import attendanceRoutes from './attendance.routes.js'
+import documentRoutes from './document.routes.js'
+import payrollRoutes from './payroll.routes.js'
 
 const router = Router()
 
@@ -33,5 +35,7 @@ router.use('/leaves', leaveRoutes)
 router.use('/schedule', scheduleRoutes)
 router.use('/projects', projectRoutes)
 router.use('/attendance', attendanceRoutes)
+router.use('/documents', documentRoutes)
+router.use('/payroll', payrollRoutes)
 
 export default router

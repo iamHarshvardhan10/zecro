@@ -20,13 +20,16 @@ import { ApiError, api } from "@/lib/api";
 import { localToday } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import type { HalfDayPeriod, LeaveApplyResult, LeaveBalance, LeaveDuration, LeaveType } from "@/types/leaves";
+import type { WeeklyOff } from "@/types/payroll";
 
-import { HALF_DAY_OPTIONS, LEAVE_TYPES, countWorkingDays, formatDays } from "./leaveOptions";
+import { HALF_DAY_OPTIONS, LEAVE_TYPES, WORK_WEEK_LABEL, countWorkingDays, formatDays } from "./leaveOptions";
 
 type ApplyLeaveDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   balance: LeaveBalance;
+  /** The member's weekly off: which days the request counts. */
+  weeklyOff: WeeklyOff;
   onApplied: (result: LeaveApplyResult) => void;
 };
 
@@ -38,7 +41,8 @@ export function ApplyLeaveDialog(props: ApplyLeaveDialogProps) {
   );
 }
 
-function ApplyLeaveForm({ onOpenChange, balance, onApplied }: ApplyLeaveDialogProps) {
+function ApplyLeaveForm({ onOpenChange, balance, weeklyOff, onApplied }: ApplyLeaveDialogProps) {
+  const week = WORK_WEEK_LABEL[weeklyOff] ?? WORK_WEEK_LABEL.sat_sun;
   const today = localToday();
   const [type, setType] = useState<LeaveType>("vacation");
   const [duration, setDuration] = useState<LeaveDuration>("full_day");
@@ -51,7 +55,11 @@ function ApplyLeaveForm({ onOpenChange, balance, onApplied }: ApplyLeaveDialogPr
   const [pending, setPending] = useState(false);
 
   const halfDay = duration === "half_day";
-  const days = halfDay ? (countWorkingDays(from, from) ? 0.5 : 0) : countWorkingDays(from, to);
+  const days = halfDay
+    ? countWorkingDays(from, from, weeklyOff)
+      ? 0.5
+      : 0
+    : countWorkingDays(from, to, weeklyOff);
   const tooMany = days > balance.available;
   const yearMismatch = !halfDay && from.slice(0, 4) !== to.slice(0, 4);
   // The balance shown is for the year on the page; a request for another year is checked by the server.
@@ -172,13 +180,13 @@ function ApplyLeaveForm({ onOpenChange, balance, onApplied }: ApplyLeaveDialogPr
         {yearMismatch
           ? "A request must stay within one calendar year. Split it into two requests."
           : days === 0
-            ? "These dates fall on a weekend. Choose at least one working day (Mon–Fri)."
+            ? `These dates fall on your weekly off. Choose at least one working day (${week}).`
             : sameYear
               ? tooMany
                 ? `This needs ${formatDays(days)} but you have only ${formatDays(balance.available)} left for ${balance.year}.`
                 : `This uses ${formatDays(days)}. You have ${formatDays(balance.available)} left for ${balance.year}.`
               : `This uses ${formatDays(days)} of your ${from.slice(0, 4)} leave.`}
-        {!halfDay && days > 0 && !yearMismatch && <span className="block text-xs">Weekends aren&apos;t counted.</span>}
+        {!halfDay && days > 0 && !yearMismatch && <span className="block text-xs">Only your working days count ({week}).</span>}
       </div>
 
       {formError && (

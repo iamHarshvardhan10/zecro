@@ -1,10 +1,12 @@
 import {
+  Banknote,
   BarChart3,
   Boxes,
   CalendarDays,
   CalendarOff,
   Contact,
   Fingerprint,
+  FilePen,
   FileText,
   FolderKanban,
   LayoutDashboard,
@@ -34,6 +36,7 @@ export const DASHBOARD_NAV: NavGroup[] = [
     items: [
       { title: "CRM", href: "/dashboard/crm", icon: Contact },
       { title: "Proposals", href: "/dashboard/proposals", icon: FileText },
+      { title: "Documents", href: "/dashboard/documents", icon: FilePen },
       { title: "Invoices", href: "/dashboard/invoices", icon: Receipt },
     ],
   },
@@ -53,6 +56,7 @@ export const DASHBOARD_NAV: NavGroup[] = [
     label: "Operations",
     items: [
       { title: "Finance", href: "/dashboard/finance", icon: Wallet },
+      { title: "Payroll", href: "/dashboard/payroll", icon: Banknote },
       { title: "Inventory", href: "/dashboard/inventory", icon: Boxes },
       { title: "People", href: "/dashboard/hr", icon: UsersRound },
     ],

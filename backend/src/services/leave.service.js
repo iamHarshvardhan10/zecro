@@ -4,11 +4,14 @@ import { sendMail } from '../mail/mailer.js'
 import { describeDates, leaveDecisionEmail, leaveRequestEmail } from '../mail/templates/leave.js'
 import ApiError from '../utils/ApiError.js'
 import { logActivity } from './activity.service.js'
+import { weeklyOffOf } from './payroll.service.js'
+import { isWorkingDay } from './payrollCalc.js'
 
 // Leave.
 //
 // HR (hr.manage) sets how many days each member gets per calendar year (LeaveAllowance).
-// A member asks for full days (only Mon–Fri count) or a half day, with a reason; HR is emailed and
+// A member asks for full days (only their working days count: Mon–Fri unless their weekly off in
+// Payroll says otherwise) or a half day, with a reason; HR is emailed and
 // approves or rejects it, and the member is emailed the decision.
 //
 // Balance for a year:  total (allowance)  −  approved  =  remaining
@@ -37,14 +40,22 @@ const round1 = (n) => Math.round(n * 10) / 10
 
 const leavesUrl = () => `${env.CLIENT_URL}/dashboard/leaves`
 
-// Working days (Mon–Fri) from `from` to `to`, both included.
-const workingDays = (from, to) => {
+// Working days from `from` to `to`, both included, under the member's weekly off (see
+// payrollCalc.isWorkingDay): Mon–Fri by default, Saturdays too for someone who works them.
+const workingDays = (from, to, weeklyOff) => {
   let count = 0
   for (let t = from.getTime(); t <= to.getTime(); t += DAY_MS) {
-    const dow = new Date(t).getUTCDay()
-    if (dow !== 0 && dow !== 6) count += 1
+    const d = new Date(t)
+    if (isWorkingDay({ iso: toIsoDate(d), weekday: d.getUTCDay() }, weeklyOff)) count += 1
   }
   return count
+}
+
+const WEEK_LABEL = {
+  sat_sun: 'Mon–Fri',
+  sun: 'Mon–Sat',
+  sun_alt_sat: 'Mon–Sat, except the 2nd and 4th Saturdays',
+  sun_odd_sat: 'Mon–Sat, except the 1st and 3rd Saturdays',
 }
 
 // ---------- Balance ----------
@@ -117,16 +128,19 @@ const serialize = (req, r) => ({
 
 /** The signed-in member's balance and requests for a year. */
 export const getMine = async (req, year = currentYear()) => {
-  const [balance, requests] = await Promise.all([
+  const [balance, requests, weeklyOff] = await Promise.all([
     balanceOf(req.orgId, req.user.id, year),
     prisma.leaveRequest.findMany({
       where: { organizationId: req.orgId, userId: req.user.id, from: yearRange(year) },
       include,
       orderBy: { from: 'desc' },
     }),
+    weeklyOffOf(req.orgId, req.user.id),
   ])
   return {
     balance,
+    // Which days a request counts (the apply form shows the same count before sending).
+    weeklyOff,
     requests: requests.map((r) => serialize(req, r)),
     // See everyone's requests (and the allowances tab).
     canView: req.permissions.has(VIEW) || req.permissions.has(APPROVE),
@@ -164,9 +178,11 @@ export const apply = async (req, input) => {
   const to = halfDay ? from : toDbDate(input.to ?? input.from)
   const year = from.getUTCFullYear()
 
-  const days = halfDay ? 0.5 : workingDays(from, to)
-  if (halfDay && workingDays(from, from) === 0) throw new ApiError(400, 'A half day must be on a working day (Mon–Fri)')
-  if (!days) throw new ApiError(400, 'These dates fall on a weekend. Choose at least one working day (Mon–Fri).')
+  const weeklyOff = await weeklyOffOf(orgId, user.id)
+  const week = WEEK_LABEL[weeklyOff] ?? WEEK_LABEL.sat_sun
+  const days = halfDay ? 0.5 : workingDays(from, to, weeklyOff)
+  if (halfDay && workingDays(from, from, weeklyOff) === 0) throw new ApiError(400, `A half day must be on one of your working days (${week})`)
+  if (!days) throw new ApiError(400, `These dates fall on your weekly off. Choose at least one working day (${week}).`)
 
   // Not on top of another open or approved request (two different halves of one day are fine).
   const clashes = await prisma.leaveRequest.findMany({

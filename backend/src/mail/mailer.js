@@ -12,25 +12,34 @@ const transporter = isMailConfigured
     })
   : null
 
+// The address part of MAIL_FROM ("Zecro <no-reply@x.com>" → "no-reply@x.com").
+const fromAddress = /<([^>]+)>/.exec(env.MAIL_FROM)?.[1] ?? env.MAIL_FROM.trim()
+
 // Sends an email. Without SMTP settings it logs the email instead (development).
 // Never throws: returns true if the email was handed to the SMTP server.
 // replyTo (optional): where replies go, e.g. the employee who asked for leave.
 // icalEvent (optional): { method, filename, content } — a calendar invite that mail apps offer to
 // add to the calendar (Gmail, Outlook, Apple Mail).
-export const sendMail = async ({ to, subject, html, text, replyTo, icalEvent }) => {
+// fromName (optional): display name instead of MAIL_FROM's, e.g. the organization sending a document
+// (the address stays MAIL_FROM's, so SPF/DKIM still pass).
+// cc (optional) and attachments (optional): [{ filename, content: Buffer, contentType }].
+export const sendMail = async ({ to, cc, subject, html, text, replyTo, icalEvent, fromName, attachments }) => {
   if (!transporter) {
-    console.log(`\n[mail] SMTP not configured — email not sent.\n  To: ${to}\n  Subject: ${subject}\n${text}\n`)
+    const files = attachments?.length ? `\n  Attachments: ${attachments.map((a) => a.filename).join(', ')}` : ''
+    console.log(`\n[mail] SMTP not configured — email not sent.\n  To: ${to}${cc?.length ? `\n  Cc: ${cc}` : ''}\n  Subject: ${subject}${files}\n${text}\n`)
     return false
   }
   try {
     await transporter.sendMail({
-      from: env.MAIL_FROM,
+      from: fromName ? { name: fromName, address: fromAddress } : env.MAIL_FROM,
       to,
       subject,
       html,
       text,
+      ...(cc?.length ? { cc } : {}),
       ...(replyTo ? { replyTo } : {}),
       ...(icalEvent ? { icalEvent } : {}),
+      ...(attachments?.length ? { attachments } : {}),
     })
     return true
   } catch (err) {

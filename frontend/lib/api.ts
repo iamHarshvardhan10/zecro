@@ -33,6 +33,28 @@ import type {
   MemberAllowance,
   MyLeaves,
 } from "@/types/leaves";
+import type {
+  DocumentCategory,
+  DocumentDetail,
+  DocumentInput,
+  DocumentSendInput,
+  DocumentSendResult,
+  DocumentSummary,
+  TemplateDetail,
+  TemplateInput,
+  TemplateSummary,
+} from "@/types/documents";
+import type {
+  MyPayslip,
+  PayrollRun,
+  PayrollSettings,
+  PayrollSettingsInput,
+  PayslipSendResult,
+  RunRow,
+  EmployeeSalary,
+  SalaryInput,
+  SalaryRow,
+} from "@/types/payroll";
 import type { ProjectInput, ProjectItem, ProjectList, ProjectMember } from "@/types/projects";
 import type { ScheduleEvent, ScheduleEventInput, ScheduleSaveResult, ScheduleUpcoming } from "@/types/schedule";
 import type { DailyTask, TaskDay, TaskInput } from "@/types/tasks";
@@ -242,6 +264,58 @@ export const api = {
       "DELETE",
       `/schedule/${id}${notify === undefined ? "" : `?${new URLSearchParams({ notify: String(notify) })}`}`,
     ),
+
+  // Documents & templates (Word-like designer; files are rendered on the server)
+  documentTemplates: (category?: DocumentCategory) =>
+    request<{ templates: TemplateSummary[] }>(
+      "GET",
+      `/documents/templates${category ? `?${new URLSearchParams({ category })}` : ""}`,
+    ).then((r) => r.templates),
+  documentTemplate: (id: string) =>
+    request<{ template: TemplateDetail }>("GET", `/documents/templates/${id}`).then((r) => r.template),
+  createDocumentTemplate: (data: TemplateInput) =>
+    request<{ template: TemplateDetail }>("POST", "/documents/templates", data).then((r) => r.template),
+  updateDocumentTemplate: (id: string, data: TemplateInput) =>
+    request<{ template: TemplateDetail }>("PATCH", `/documents/templates/${id}`, data).then((r) => r.template),
+  duplicateDocumentTemplate: (id: string) =>
+    request<{ template: TemplateDetail }>("POST", `/documents/templates/${id}/duplicate`).then((r) => r.template),
+  deleteDocumentTemplate: (id: string) => request<void>("DELETE", `/documents/templates/${id}`),
+  downloadDocumentTemplate: (id: string, format: "pdf" | "docx") =>
+    download(`/documents/templates/${id}/${format}`, `template.${format}`),
+
+  documents: (category?: DocumentCategory) =>
+    request<{ documents: DocumentSummary[] }>(
+      "GET",
+      `/documents${category ? `?${new URLSearchParams({ category })}` : ""}`,
+    ).then((r) => r.documents),
+  document: (id: string) => request<{ document: DocumentDetail }>("GET", `/documents/${id}`).then((r) => r.document),
+  createDocument: (data: DocumentInput) =>
+    request<{ document: DocumentDetail }>("POST", "/documents", data).then((r) => r.document),
+  updateDocument: (id: string, data: DocumentInput) =>
+    request<{ document: DocumentDetail }>("PATCH", `/documents/${id}`, data).then((r) => r.document),
+  duplicateDocument: (id: string) =>
+    request<{ document: DocumentDetail }>("POST", `/documents/${id}/duplicate`).then((r) => r.document),
+  deleteDocument: (id: string) => request<void>("DELETE", `/documents/${id}`),
+  downloadDocument: (id: string, format: "pdf" | "docx") => download(`/documents/${id}/${format}`, `document.${format}`),
+  sendDocument: (id: string, data: DocumentSendInput) =>
+    request<DocumentSendResult>("POST", `/documents/${id}/send`, data),
+
+  // Payroll (salary slips)
+  payrollSettings: () => request<{ settings: PayrollSettings }>("GET", "/payroll/settings").then((r) => r.settings),
+  updatePayrollSettings: (data: PayrollSettingsInput) =>
+    request<{ settings: PayrollSettings }>("PUT", "/payroll/settings", data).then((r) => r.settings),
+  salaries: () => request<{ salaries: SalaryRow[] }>("GET", "/payroll/salaries").then((r) => r.salaries),
+  setSalary: (userId: string, data: SalaryInput) =>
+    request<{ salary: EmployeeSalary }>("PUT", `/payroll/salaries/${userId}`, data).then((r) => r.salary),
+  payrollRun: (year: number, month: number) =>
+    request<PayrollRun>("GET", `/payroll/run?${new URLSearchParams({ year: String(year), month: String(month) })}`),
+  generatePayslip: (userId: string, year: number, month: number) =>
+    request<RunRow>("POST", "/payroll/payslips", { userId, year, month }),
+  sendPayslip: (id: string, message?: string) =>
+    request<PayslipSendResult>("POST", `/payroll/payslips/${id}/send`, message ? { message } : {}),
+  deletePayslip: (id: string) => request<void>("DELETE", `/payroll/payslips/${id}`),
+  myPayslips: () => request<{ payslips: MyPayslip[] }>("GET", "/payroll/mine").then((r) => r.payslips),
+  downloadPayslip: (id: string, format: "pdf" | "docx") => download(`/payroll/payslips/${id}/${format}`, `salary-slip.${format}`),
 
   downloadDiscussions: (from: string, to: string, layout: DiscussionExportLayout) =>
     download(`/discussions/export?${new URLSearchParams({ from, to, layout })}`, `discussion-points_${from}_to_${to}.xlsx`),

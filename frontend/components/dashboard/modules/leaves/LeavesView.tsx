@@ -241,6 +241,7 @@ export function LeavesView() {
           open={applying}
           onOpenChange={setApplying}
           balance={balance}
+          weeklyOff={mine?.weeklyOff ?? "sat_sun"}
           onApplied={(result) => {
             setNotice(
               result.emailed
