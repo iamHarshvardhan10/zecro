@@ -239,6 +239,110 @@ ${heading("Terms")}
 <p>Yours sincerely,</p><p></p>
 <p><strong>${f("sender.name", "Your name")}</strong><br>${f("org.name", "Organization name")}</p>`,
   },
+  ...HR_LETTERS(),
 ];
+
+/**
+ * HR letters, filled in from the employee's record by People → Letters (backend hrRecords.service.js
+ * LETTER_FIELDS). Any field left empty there (e.g. no CTC without payroll access) stays to fill in.
+ */
+function HR_LETTERS(): StarterTemplate[] {
+  const emp = {
+    name: field("employee_name", "Employee name"),
+    first: field("employee_first_name", "Employee first name"),
+    id: field("employee_id", "Employee ID"),
+    designation: field("designation", "Designation"),
+    department: field("department", "Department"),
+    doj: field("date_of_joining", "Date of joining", "date"),
+    manager: field("reporting_manager", "Reporting manager"),
+    location: field("work_location", "Work location"),
+    address: field("employee_address", "Employee address", "multiline"),
+    type: field("employment_type", "Employment type"),
+    probationMonths: field("probation_months", "Probation (months)", "number"),
+    probationEnd: field("probation_end_date", "Probation end date", "date"),
+    confirmation: field("confirmation_date", "Confirmation date", "date"),
+    notice: field("notice_period_days", "Notice period (days)", "number"),
+    resigned: field("resignation_date", "Resignation date", "date"),
+    lwd: field("last_working_day", "Last working day", "date"),
+    ctc: field("annual_ctc", "Annual CTC", "number"),
+    ctcWords: field("annual_ctc_words", "Annual CTC in words"),
+  };
+  const v = (fl: TemplateField) => f(fl.key, fl.label);
+  const signOff = `<p>Yours sincerely,</p><p></p><p></p>
+<p><strong>${f("sender.name", "Your name")}</strong><br>For ${f("org.name", "Organization name")}</p>`;
+  const to = `<p>${f("today", "Today's date")}</p>
+<p><strong>${v(emp.name)}</strong> (${v(emp.id)})<br>${v(emp.designation)}, ${v(emp.department)}</p>`;
+  const base = { category: "letter" as const, page: NORMAL, header: LETTERHEAD, footer: PAGE_FOOTER };
+
+  return [
+    {
+      ...base,
+      id: "appointment_letter",
+      name: "Appointment letter",
+      description: "Formal appointment on joining: role, date, probation, pay and notice period.",
+      fields: [emp.name, emp.first, emp.id, emp.designation, emp.department, emp.doj, emp.manager, emp.location, emp.address, emp.type, emp.probationMonths, emp.notice, emp.ctc, emp.ctcWords],
+      content: `<p>${f("today", "Today's date")}</p>
+<p><strong>${v(emp.name)}</strong><br>${v(emp.address)}</p>
+<p><strong>Subject: Letter of appointment</strong></p>
+<p>Dear ${v(emp.first)},</p>
+<p>Further to your acceptance of our offer, we are pleased to appoint you as <strong>${v(emp.designation)}</strong> in the ${v(emp.department)} department of ${f("org.name", "Organization name")}, on the following terms.</p>
+<table><tbody>
+<tr><td style="background-color: ${SHADE}"><p>Employee ID</p></td>${cell(v(emp.id))}</tr>
+<tr><td style="background-color: ${SHADE}"><p>Date of joining</p></td>${cell(v(emp.doj))}</tr>
+<tr><td style="background-color: ${SHADE}"><p>Employment type</p></td>${cell(v(emp.type))}</tr>
+<tr><td style="background-color: ${SHADE}"><p>Reporting to</p></td>${cell(v(emp.manager))}</tr>
+<tr><td style="background-color: ${SHADE}"><p>Work location</p></td>${cell(v(emp.location))}</tr>
+<tr><td style="background-color: ${SHADE}"><p>Annual CTC</p></td>${cell(`₹ ${v(emp.ctc)} (Rupees ${v(emp.ctcWords)} only)`)}</tr>
+</tbody></table>
+<p><strong>Probation.</strong> You will be on probation for ${v(emp.probationMonths)} months from your date of joining. On satisfactory completion your employment will be confirmed in writing.</p>
+<p><strong>Notice period.</strong> After confirmation, either party may end this employment by giving ${v(emp.notice)} days’ notice in writing, or pay in lieu of notice.</p>
+<p><strong>Confidentiality.</strong> You will keep the company’s and its clients’ information confidential during and after your employment, and follow the company’s policies as updated from time to time.</p>
+<p>Please sign and return a copy of this letter as your acceptance of these terms.</p>
+${signOff}
+<p></p><p>Accepted: ____________________________ Date: ______________</p>`,
+    },
+    {
+      ...base,
+      id: "confirmation_letter",
+      name: "Confirmation letter",
+      description: "Confirms employment after a successful probation.",
+      fields: [emp.name, emp.first, emp.id, emp.designation, emp.department, emp.doj, emp.confirmation],
+      content: `${to}
+<p><strong>Subject: Confirmation of employment</strong></p>
+<p>Dear ${v(emp.first)},</p>
+<p>We are pleased to inform you that you have successfully completed your probation, and your employment as <strong>${v(emp.designation)}</strong> is confirmed with effect from <strong>${v(emp.confirmation)}</strong>.</p>
+<p>All other terms of your appointment dated ${v(emp.doj)} remain unchanged. Thank you for your contribution so far; we look forward to your continued growth with ${f("org.name", "Organization name")}.</p>
+${signOff}`,
+    },
+    {
+      ...base,
+      id: "relieving_letter",
+      name: "Relieving letter",
+      description: "Accepts the resignation and relieves the employee on their last working day.",
+      fields: [emp.name, emp.first, emp.id, emp.designation, emp.department, emp.doj, emp.resigned, emp.lwd],
+      content: `${to}
+<p><strong>Subject: Relieving letter</strong></p>
+<p>Dear ${v(emp.first)},</p>
+<p>This is with reference to your resignation dated ${v(emp.resigned)}. We accept your resignation, and you are relieved from your duties as ${v(emp.designation)} at the close of business on <strong>${v(emp.lwd)}</strong>.</p>
+<p>We confirm that you have handed over your responsibilities and the company property in your possession. Your full and final settlement will be processed as per company policy.</p>
+<p>We thank you for your contribution and wish you the very best for the future.</p>
+${signOff}`,
+    },
+    {
+      ...base,
+      id: "experience_letter",
+      name: "Experience certificate",
+      description: "To whom it may concern: dates of employment and last designation.",
+      fields: [emp.name, emp.id, emp.designation, emp.department, emp.doj, emp.lwd],
+      content: `<p>${f("today", "Today's date")}</p>
+<h2 style="text-align: center"><span style="color: ${ACCENT}">TO WHOM IT MAY CONCERN</span></h2>
+<p>This is to certify that <strong>${v(emp.name)}</strong> (Employee ID ${v(emp.id)}) was employed with ${f("org.name", "Organization name")} from <strong>${v(emp.doj)}</strong> to <strong>${v(emp.lwd)}</strong>. At the time of leaving, they held the position of <strong>${v(emp.designation)}</strong> in the ${v(emp.department)} department.</p>
+<p>During their time with us we found them sincere and hardworking. We wish them success in their future endeavours.</p>
+<p></p>
+<p>For <strong>${f("org.name", "Organization name")}</strong></p><p></p><p></p>
+<p><strong>${f("sender.name", "Your name")}</strong><br>Authorised signatory</p>`,
+    },
+  ];
+}
 
 export const BLANK_PAGE: PageSettings = { size: "A4", orientation: "portrait", margins: { top: 25, right: 25, bottom: 25, left: 25 } };

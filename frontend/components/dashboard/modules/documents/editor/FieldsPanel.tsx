@@ -46,6 +46,32 @@ const PAYROLL_FIELDS: FieldRef[] = [
 ];
 const SALARY_TABLE: FieldRef = { key: "salary_table", label: "Salary table" };
 
+// Filled in from the employee's record when People makes an HR letter from this template
+// (backend hrRecords.service.js LETTER_FIELDS).
+const HR_LETTER_FIELDS: FieldRef[] = [
+  { key: "employee_name", label: "Employee name" },
+  { key: "employee_first_name", label: "Employee first name" },
+  { key: "employee_id", label: "Employee ID" },
+  { key: "employee_email", label: "Employee email" },
+  { key: "designation", label: "Designation" },
+  { key: "department", label: "Department" },
+  { key: "employment_type", label: "Employment type" },
+  { key: "date_of_joining", label: "Date of joining" },
+  { key: "reporting_manager", label: "Reporting manager" },
+  { key: "work_location", label: "Work location" },
+  { key: "employee_address", label: "Employee address" },
+  { key: "probation_months", label: "Probation (months)" },
+  { key: "probation_end_date", label: "Probation end date" },
+  { key: "confirmation_date", label: "Confirmation date" },
+  { key: "notice_period_days", label: "Notice period (days)" },
+  { key: "resignation_date", label: "Resignation date" },
+  { key: "last_working_day", label: "Last working day" },
+  { key: "annual_ctc", label: "Annual CTC" },
+  { key: "annual_ctc_words", label: "Annual CTC in words" },
+  { key: "monthly_gross", label: "Monthly gross salary" },
+];
+const HR_CATEGORIES: DocumentCategory[] = ["offer_letter", "letter", "contract"];
+
 const TYPE_LABEL = Object.fromEntries(FIELD_TYPES.map((t) => [t.value, t.label])) as Record<FieldType, string>;
 
 /** Side panel of the template designer: the template's fill-in fields, plus built-in ones to insert. */
@@ -165,6 +191,22 @@ export function FieldsPanel({ fields, onChange, editors, activeEditor, activeBan
           </div>
           <div className="flex flex-wrap gap-1.5">
             {[SALARY_TABLE, ...PAYROLL_FIELDS, ...components].map((ref) => (
+              <FieldChip key={ref.key} field={ref} disabled={!editable} onClick={() => insert(ref)} tone="lime" />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {HR_CATEGORIES.includes(category) && (
+        <section className="grid gap-2">
+          <div>
+            <h3 className="text-sm font-medium text-ink">Employee fields</h3>
+            <p className="mt-0.5 text-xs text-ink-muted">
+              Filled in from the employee’s record when you make a letter from People. Anything they don’t have yet is left to fill in.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {HR_LETTER_FIELDS.map((ref) => (
               <FieldChip key={ref.key} field={ref} disabled={!editable} onClick={() => insert(ref)} tone="lime" />
             ))}
           </div>

@@ -55,6 +55,51 @@ import type {
   SalaryInput,
   SalaryRow,
 } from "@/types/payroll";
+import type {
+  AdjustInput,
+  Asset,
+  AssetCondition,
+  AssetCreateInput,
+  AssetDetail,
+  AssetStatus,
+  AssetUpdateInput,
+  ImportResult,
+  ImportRow,
+  InventoryMember,
+  InventoryOverview,
+  InventorySettings,
+  IssueInput,
+  Item,
+  ItemDetail,
+  ItemInput,
+  Location,
+  LocationInput,
+  Movement,
+  MovementPage,
+  MovementQuery,
+  PurchaseOrder,
+  PurchaseOrderInput,
+  PurchaseOrderStatus,
+  ReceiveInput,
+  ReceiveLinesInput,
+  Supplier,
+  SupplierInput,
+  TransferInput,
+} from "@/types/inventory";
+import type {
+  Checklist,
+  ChecklistKind,
+  EmployeeDetail,
+  EmployeeFile,
+  EmployeeSummary,
+  EmployeeUpdate,
+  ExitType,
+  FileCategory,
+  HrDashboard,
+  HrSettings,
+  LetterKind,
+  TaskOwner,
+} from "@/types/hr";
 import type { ProjectInput, ProjectItem, ProjectList, ProjectMember } from "@/types/projects";
 import type { ScheduleEvent, ScheduleEventInput, ScheduleSaveResult, ScheduleUpcoming } from "@/types/schedule";
 import type { DailyTask, TaskDay, TaskInput } from "@/types/tasks";
@@ -319,7 +364,146 @@ export const api = {
 
   downloadDiscussions: (from: string, to: string, layout: DiscussionExportLayout) =>
     download(`/discussions/export?${new URLSearchParams({ from, to, layout })}`, `discussion-points_${from}_to_${to}.xlsx`),
+
+  // Inventory
+  inventoryOverview: () => request<InventoryOverview>("GET", "/inventory/overview"),
+  inventoryMembers: () => request<{ members: InventoryMember[] }>("GET", "/inventory/members").then((r) => r.members),
+  inventorySettings: () => request<{ settings: InventorySettings }>("GET", "/inventory/settings").then((r) => r.settings),
+  updateInventorySettings: (data: Partial<InventorySettings>) =>
+    request<{ settings: InventorySettings }>("PUT", "/inventory/settings", data).then((r) => r.settings),
+
+  inventoryLocations: () => request<{ locations: Location[] }>("GET", "/inventory/locations").then((r) => r.locations),
+  createLocation: (data: LocationInput) => request<{ location: Location }>("POST", "/inventory/locations", data).then((r) => r.location),
+  updateLocation: (id: string, data: Partial<LocationInput>) =>
+    request<{ location: Location }>("PATCH", `/inventory/locations/${id}`, data).then((r) => r.location),
+  deleteLocation: (id: string) => request<void>("DELETE", `/inventory/locations/${id}`),
+
+  suppliers: () => request<{ suppliers: Supplier[] }>("GET", "/inventory/suppliers").then((r) => r.suppliers),
+  createSupplier: (data: SupplierInput) => request<{ supplier: Supplier }>("POST", "/inventory/suppliers", data).then((r) => r.supplier),
+  updateSupplier: (id: string, data: Partial<SupplierInput>) =>
+    request<{ supplier: Supplier }>("PATCH", `/inventory/suppliers/${id}`, data).then((r) => r.supplier),
+  deleteSupplier: (id: string) => request<void>("DELETE", `/inventory/suppliers/${id}`),
+
+  inventoryItems: () => request<{ items: Item[] }>("GET", "/inventory/items").then((r) => r.items),
+  inventoryItem: (id: string) => request<{ item: ItemDetail }>("GET", `/inventory/items/${id}`).then((r) => r.item),
+  createItem: (data: ItemInput) => request<{ item: ItemDetail }>("POST", "/inventory/items", data).then((r) => r.item),
+  updateItem: (id: string, data: ItemInput) => request<{ item: ItemDetail }>("PATCH", `/inventory/items/${id}`, data).then((r) => r.item),
+  deleteItem: (id: string) => request<{ archived: boolean }>("DELETE", `/inventory/items/${id}`),
+  importItems: (rows: ImportRow[], locationId: string | null, dryRun: boolean) =>
+    request<ImportResult>("POST", "/inventory/items/import", { rows, locationId, dryRun }),
+  exportItems: () => download("/inventory/items/export", "inventory-items.csv"),
+
+  receiveStock: (data: ReceiveInput) => request<{ movements: Movement[] }>("POST", "/inventory/stock/receive", data),
+  issueStock: (data: IssueInput) => request<{ movements: Movement[] }>("POST", "/inventory/stock/issue", data),
+  adjustStock: (data: AdjustInput) => request<{ movements: Movement[]; unchanged?: boolean }>("POST", "/inventory/stock/adjust", data),
+  transferStock: (data: TransferInput) => request<{ movements: Movement[] }>("POST", "/inventory/stock/transfer", data),
+  movements: (q: MovementQuery) => request<MovementPage>("GET", `/inventory/movements?${movementParams(q)}`),
+  exportMovements: (q: MovementQuery) => download(`/inventory/movements/export?${movementParams(q)}`, "stock-movements.csv"),
+
+  purchaseOrders: (status?: PurchaseOrderStatus) =>
+    request<{ purchaseOrders: PurchaseOrder[] }>("GET", `/inventory/purchase-orders${status ? `?status=${status}` : ""}`).then(
+      (r) => r.purchaseOrders,
+    ),
+  purchaseOrder: (id: string) => request<{ purchaseOrder: PurchaseOrder }>("GET", `/inventory/purchase-orders/${id}`).then((r) => r.purchaseOrder),
+  createPurchaseOrder: (data: PurchaseOrderInput) =>
+    request<{ purchaseOrder: PurchaseOrder }>("POST", "/inventory/purchase-orders", data).then((r) => r.purchaseOrder),
+  updatePurchaseOrder: (id: string, data: Partial<PurchaseOrderInput>) =>
+    request<{ purchaseOrder: PurchaseOrder }>("PATCH", `/inventory/purchase-orders/${id}`, data).then((r) => r.purchaseOrder),
+  deletePurchaseOrder: (id: string) => request<void>("DELETE", `/inventory/purchase-orders/${id}`),
+  cancelPurchaseOrder: (id: string) =>
+    request<{ purchaseOrder: PurchaseOrder }>("POST", `/inventory/purchase-orders/${id}/cancel`).then((r) => r.purchaseOrder),
+  markPurchaseOrderSent: (id: string) =>
+    request<{ purchaseOrder: PurchaseOrder }>("POST", `/inventory/purchase-orders/${id}/mark-sent`).then((r) => r.purchaseOrder),
+  receivePurchaseOrder: (id: string, data: ReceiveLinesInput) =>
+    request<{ purchaseOrder: PurchaseOrder }>("POST", `/inventory/purchase-orders/${id}/receive`, data).then((r) => r.purchaseOrder),
+  sendPurchaseOrder: (id: string, data: { to?: string[]; cc?: string[]; message?: string }) =>
+    request<{ delivered: boolean; message: string; purchaseOrder: PurchaseOrder }>("POST", `/inventory/purchase-orders/${id}/send`, data),
+  downloadPurchaseOrder: (id: string) => download(`/inventory/purchase-orders/${id}/pdf`, "purchase-order.pdf"),
+
+  myAssets: () => request<{ assets: Asset[] }>("GET", "/inventory/assets/mine").then((r) => r.assets),
+  assets: () => request<{ assets: Asset[] }>("GET", "/inventory/assets").then((r) => r.assets),
+  asset: (id: string) => request<{ asset: AssetDetail }>("GET", `/inventory/assets/${id}`).then((r) => r.asset),
+  createAssets: (data: AssetCreateInput) => request<{ assets: Asset[] }>("POST", "/inventory/assets", data).then((r) => r.assets),
+  updateAsset: (id: string, data: AssetUpdateInput) =>
+    request<{ asset: AssetDetail }>("PATCH", `/inventory/assets/${id}`, data).then((r) => r.asset),
+  deleteAsset: (id: string) => request<void>("DELETE", `/inventory/assets/${id}`),
+  assignAsset: (id: string, data: { userId: string; dueBackAt?: string | null; condition?: AssetCondition; note?: string | null }) =>
+    request<{ asset: AssetDetail }>("POST", `/inventory/assets/${id}/assign`, data).then((r) => r.asset),
+  returnAsset: (id: string, data: { condition: AssetCondition; locationId?: string | null; note?: string | null }) =>
+    request<{ asset: AssetDetail }>("POST", `/inventory/assets/${id}/return`, data).then((r) => r.asset),
+  setAssetStatus: (id: string, data: { status: Exclude<AssetStatus, "assigned">; condition?: AssetCondition; note?: string | null }) =>
+    request<{ asset: AssetDetail }>("POST", `/inventory/assets/${id}/status`, data).then((r) => r.asset),
+  addAssetNote: (id: string, note: string) =>
+    request<{ asset: AssetDetail }>("POST", `/inventory/assets/${id}/notes`, { note }).then((r) => r.asset),
+
+  // People (HR)
+  hrDashboard: () => request<HrDashboard>("GET", "/hr/dashboard"),
+  hrSettings: () => request<{ settings: HrSettings }>("GET", "/hr/settings").then((r) => r.settings),
+  updateHrSettings: (data: Partial<HrSettings>) => request<{ settings: HrSettings }>("PUT", "/hr/settings", data).then((r) => r.settings),
+  hrLetterFields: () => request<{ fields: { key: string; label: string }[] }>("GET", "/hr/letter-fields").then((r) => r.fields),
+  hrEmployees: () => request<{ employees: EmployeeSummary[] }>("GET", "/hr/employees").then((r) => r.employees),
+  hrEmployee: (id: string) => request<{ employee: EmployeeDetail }>("GET", `/hr/employees/${id}`).then((r) => r.employee),
+  updateHrEmployee: (id: string, data: EmployeeUpdate) =>
+    request<{ employee: EmployeeDetail }>("PATCH", `/hr/employees/${id}`, data).then((r) => r.employee),
+  confirmEmployee: (id: string, confirmationDate: string) =>
+    request<{ employee: EmployeeDetail }>("POST", `/hr/employees/${id}/confirm`, { confirmationDate }).then((r) => r.employee),
+  startExit: (
+    id: string,
+    data: { exitType: ExitType; resignationDate: string; lastWorkingDay: string; exitReason?: string | null; startChecklist: boolean },
+  ) => request<{ employee: EmployeeDetail }>("POST", `/hr/employees/${id}/exit`, data).then((r) => r.employee),
+  withdrawExit: (id: string) => request<{ employee: EmployeeDetail }>("POST", `/hr/employees/${id}/exit/withdraw`).then((r) => r.employee),
+  completeExit: (id: string, data: { rehireEligible: boolean | null; deactivate: boolean }) =>
+    request<{ employee: EmployeeDetail }>("POST", `/hr/employees/${id}/exit/complete`, data).then((r) => r.employee),
+
+  hrChecklists: (kind?: ChecklistKind, status: "open" | "done" | "all" = "open") =>
+    request<{ checklists: Checklist[] }>("GET", `/hr/checklists?${new URLSearchParams({ ...(kind ? { kind } : {}), status })}`).then(
+      (r) => r.checklists,
+    ),
+  startChecklist: (userId: string, kind: ChecklistKind) =>
+    request<{ checklist: Checklist }>("POST", "/hr/checklists", { userId, kind }).then((r) => r.checklist),
+  deleteChecklist: (id: string) => request<void>("DELETE", `/hr/checklists/${id}`),
+  addChecklistTask: (id: string, data: { title: string; owner: TaskOwner; assigneeId?: string | null; dueDate?: string | null }) =>
+    request<{ checklist: Checklist }>("POST", `/hr/checklists/${id}/tasks`, data).then((r) => r.checklist),
+  updateChecklistTask: (id: string, data: { done?: boolean; title?: string; assigneeId?: string | null; dueDate?: string | null; note?: string | null }) =>
+    request<{ checklist: Checklist }>("PATCH", `/hr/tasks/${id}`, data).then((r) => r.checklist),
+  deleteChecklistTask: (id: string) => request<{ checklist: Checklist }>("DELETE", `/hr/tasks/${id}`).then((r) => r.checklist),
+
+  generateLetter: (userId: string, kind: LetterKind, templateId?: string | null) =>
+    request<{ id: string; documentId: string; unfilled: string[] }>("POST", `/hr/employees/${userId}/letters`, { kind, templateId }),
+  deleteLetter: (id: string) => request<void>("DELETE", `/hr/letters/${id}`),
+  uploadEmployeeFile: (userId: string, file: File, category: FileCategory, note?: string) =>
+    uploadRaw<{ file: EmployeeFile }>(
+      `/hr/employees/${userId}/files?${new URLSearchParams({ name: file.name, category, ...(note ? { note } : {}) })}`,
+      file,
+    ).then((r) => r.file),
+  downloadEmployeeFile: (id: string, name: string) => download(`/hr/files/${id}`, name),
+  deleteEmployeeFile: (id: string) => request<void>("DELETE", `/hr/files/${id}`),
 };
+
+/** POSTs a file as the raw request body (its type in X-File-Type), for uploads over the JSON size limit. */
+async function uploadRaw<T>(path: string, file: File): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/octet-stream", "X-File-Type": file.type || "application/octet-stream" },
+      body: file,
+    });
+  } catch {
+    throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+  }
+  const data = (await res.json().catch(() => ({}))) as T & ErrorBody;
+  if (!res.ok) throw new ApiError(res.status, data.message ?? (res.status === 413 ? "The file is too large (10 MB at most)" : "Upload failed"));
+  return data;
+}
+
+const movementParams = (q: MovementQuery) =>
+  new URLSearchParams(
+    Object.entries(q)
+      .filter(([, v]) => v !== undefined && v !== "")
+      .map(([k, v]) => [k, String(v)]),
+  );
 
 /** GETs a file and saves it through the browser. Errors come back as JSON like any other call. */
 async function download(path: string, fallbackName: string) {

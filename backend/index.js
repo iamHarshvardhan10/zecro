@@ -9,6 +9,7 @@ import errorHandler from './src/middleware/errorHandler.js'
 import { isMailConfigured } from './src/mail/mailer.js'
 import { connectRedis, disconnectRedis } from './src/libs/redis.js'
 import { startEventReminderJob } from './src/jobs/eventReminders.js'
+import { startInventoryAlertJob } from './src/jobs/inventoryAlerts.js'
 import { closeRenderer } from './src/services/documentRender.service.js'
 
 const app = express()
@@ -72,13 +73,15 @@ const server = app.listen(env.PORT, () => {
   console.log(`Server running on http://localhost:${env.PORT}`)
 })
 
-// Schedule reminder emails, checked every minute.
+// Schedule reminder emails, checked every minute; inventory expiry alerts, hourly.
 const stopReminders = env.ENABLE_JOBS ? startEventReminderJob() : () => {}
-if (env.ENABLE_JOBS) console.log('Schedule reminder job started')
+const stopInventoryAlerts = env.ENABLE_JOBS ? startInventoryAlertJob() : () => {}
+if (env.ENABLE_JOBS) console.log('Schedule reminder and inventory alert jobs started')
 
 const shutdown = (signal) => {
   console.log(`${signal} received, shutting down...`)
   stopReminders()
+  stopInventoryAlerts()
   server.close(async () => {
     await Promise.all([prisma.$disconnect(), disconnectRedis(), closeRenderer()])
     process.exit(0)
