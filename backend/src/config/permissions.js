@@ -36,6 +36,8 @@ export const PERMISSION_GROUPS = [
     permissions: [
       { key: `${module}.view`, label: `View ${label.split(' (')[0].toLowerCase()}` },
       { key: `${module}.manage`, label: `Create, edit & delete ${label.split(' (')[0].toLowerCase()}` },
+      // Without crm.all a member sees only the clients and deals they own (sales people).
+      ...(module === 'crm' ? [{ key: 'crm.all', label: 'See every client & deal (otherwise only their own)' }] : []),
     ],
   })),
   {
@@ -132,6 +134,7 @@ export const DEFAULT_ROLES = [
     permissions: [
       'members.view',
       ...crud('crm', 'projects', 'tasks', 'proposals', 'scheduling', 'discussions'),
+      'crm.all',
       'leaves.approve',
       'attendance.view',
       ...DOCUMENT_PERMISSIONS,

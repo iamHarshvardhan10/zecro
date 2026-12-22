@@ -12,6 +12,7 @@ router.use(requireAuth, requirePermission('projects.view'))
 
 router.get('/', projects.list)
 router.get('/members', requirePermission('projects.manage'), projects.members)
+router.get('/clients', requirePermission('projects.manage'), projects.clients)
 router.post('/', requirePermission('projects.manage'), validate(projectSchema), projects.create)
 router.put('/:id', requirePermission('projects.manage'), validate(idParam, 'params'), validate(projectSchema), projects.update)
 router.delete('/:id', requirePermission('projects.manage'), validate(idParam, 'params'), projects.remove)

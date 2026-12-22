@@ -43,7 +43,7 @@ export function ProjectCard({ project, onOpen, showDepartment = true }: ProjectC
                 )}
                 {project.client && (
                   <span className="inline-flex items-center gap-1">
-                    <Building2 className="size-3" aria-hidden /> {project.client}
+                    <Building2 className="size-3" aria-hidden /> {project.client.name}
                   </span>
                 )}
               </div>

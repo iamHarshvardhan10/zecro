@@ -17,6 +17,7 @@ import documentRoutes from './document.routes.js'
 import payrollRoutes from './payroll.routes.js'
 import inventoryRoutes from './inventory.routes.js'
 import hrRoutes from './hr.routes.js'
+import crmRoutes from './crm.routes.js'
 
 const router = Router()
 
@@ -41,5 +42,6 @@ router.use('/documents', documentRoutes)
 router.use('/payroll', payrollRoutes)
 router.use('/inventory', inventoryRoutes)
 router.use('/hr', hrRoutes)
+router.use('/crm', crmRoutes)
 
 export default router

@@ -9,6 +9,10 @@ import { logActivity } from './activity.service.js'
 //
 // Budget figures (budget / spent) stay in the database for a later Finance view but are never
 // returned here, so they can't show up on the Projects page.
+//
+// A project belongs to a CRM client (clientId). The dialog picks an existing client or types a new
+// name, which adds the client to the CRM. A project started from a won deal keeps the link (dealId)
+// and takes the deal's value as its budget.
 
 const MANAGE = 'projects.manage'
 
@@ -20,7 +24,8 @@ const person = (u) => (u ? { id: u.id, name: u.name } : null)
 const include = {
   lead: { select: { id: true, name: true } },
   team: { select: { id: true, name: true }, orderBy: { name: 'asc' } },
-  client: { select: { name: true } },
+  client: { select: { id: true, name: true } },
+  deal: { select: { id: true, title: true } },
 }
 
 const serialize = (p, tasks = { total: 0, done: 0 }) => ({
@@ -28,7 +33,8 @@ const serialize = (p, tasks = { total: 0, done: 0 }) => ({
   name: p.name,
   description: p.description,
   department: p.department,
-  client: p.clientName ?? p.client?.name ?? null,
+  client: p.client ? { id: p.client.id, name: p.client.name } : null,
+  deal: p.deal ? { id: p.deal.id, title: p.deal.title } : null,
   lead: person(p.lead),
   team: p.team.map(person),
   status: p.status,
@@ -90,6 +96,33 @@ export const list = async (req) => {
   }
 }
 
+/** Clients to choose from in the project dialog (projects.manage): every client, whoever owns it. */
+export const clients = async (req) =>
+  prisma.client.findMany({
+    where: { organizationId: req.orgId },
+    select: { id: true, name: true, status: true },
+    orderBy: { name: 'asc' },
+  })
+
+/** The client to save: the chosen one, or a new CRM client for a typed name (reusing a same-named one). */
+const resolveClient = async (req, input) => {
+  if (input.clientId) {
+    const c = await prisma.client.findFirst({ where: { id: input.clientId, organizationId: req.orgId }, select: { id: true } })
+    if (!c) throw new ApiError(400, 'That client no longer exists')
+    return c.id
+  }
+  const name = input.newClientName?.trim()
+  if (!name) return null
+  const existing = await prisma.client.findFirst({
+    where: { organizationId: req.orgId, name: { equals: name, mode: 'insensitive' } },
+    select: { id: true },
+  })
+  if (existing) return existing.id
+  const created = await prisma.client.create({ data: { organizationId: req.orgId, name, ownerId: req.user.id } })
+  await logActivity({ organizationId: req.orgId, actorId: req.user.id, action: 'added the client', target: name })
+  return created.id
+}
+
 /** Active members who can lead or join a project (projects.manage). */
 export const members = async (req) => {
   const users = await prisma.user.findMany({
@@ -120,7 +153,7 @@ const toData = async (req, input) => {
     name: input.name,
     description: input.description ?? null,
     department: matchExisting(input.department, hints.departments),
-    clientName: input.clientName ?? null,
+    clientId: await resolveClient(req, input),
     leadId: input.leadId ?? null,
     status: input.status,
     // A completed project is 100% done.
@@ -143,6 +176,13 @@ const withCounts = async (req, project) => serialize(project, (await taskCounts(
 
 export const create = async (req, input) => {
   const { teamIds, ...data } = await toData(req, input)
+  if (input.dealId) {
+    const deal = await prisma.lead.findFirst({ where: { id: input.dealId, organizationId: req.orgId } })
+    if (!deal) throw new ApiError(400, 'That deal no longer exists')
+    data.dealId = deal.id
+    data.budget = deal.value
+    data.clientId = data.clientId ?? deal.clientId
+  }
   const project = await prisma.project.create({
     data: { ...data, organizationId: req.orgId, team: { connect: teamIds.map((id) => ({ id })) } },
     include,

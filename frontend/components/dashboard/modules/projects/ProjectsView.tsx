@@ -67,7 +67,7 @@ export function ProjectsView() {
         (status === "all" || p.status === status) &&
         (department === "all" || (p.department ?? NO_DEPARTMENT) === department) &&
         (!q ||
-          [p.name, p.client, p.department, p.lead?.name, ...p.team.map((t) => t.name)].some((v) =>
+          [p.name, p.client?.name, p.department, p.lead?.name, ...p.team.map((t) => t.name)].some((v) =>
             v?.toLowerCase().includes(q),
           )),
     );

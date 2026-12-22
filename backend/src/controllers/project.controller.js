@@ -8,6 +8,10 @@ export const members = async (req, res) => {
   res.json({ members: await projectService.members(req) })
 }
 
+export const clients = async (req, res) => {
+  res.json({ clients: await projectService.clients(req) })
+}
+
 export const create = async (req, res) => {
   res.status(201).json({ project: await projectService.create(req, req.body) })
 }

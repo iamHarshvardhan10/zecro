@@ -100,6 +100,20 @@ import type {
   LetterKind,
   TaskOwner,
 } from "@/types/hr";
+import type {
+  Activity,
+  ActivityInput,
+  ClientDetail,
+  ClientInput,
+  ClientRow,
+  ContactInput,
+  CrmMember,
+  CrmOverview,
+  Deal,
+  DealDetail,
+  DealInput,
+  DealResult,
+} from "@/types/crm";
 import type { ProjectInput, ProjectItem, ProjectList, ProjectMember } from "@/types/projects";
 import type { ScheduleEvent, ScheduleEventInput, ScheduleSaveResult, ScheduleUpcoming } from "@/types/schedule";
 import type { DailyTask, TaskDay, TaskInput } from "@/types/tasks";
@@ -288,6 +302,8 @@ export const api = {
 
   // Projects
   projects: () => request<ProjectList>("GET", "/projects"),
+  projectClients: () =>
+    request<{ clients: { id: string; name: string; status: string }[] }>("GET", "/projects/clients").then((r) => r.clients),
   projectMembers: () => request<{ members: ProjectMember[] }>("GET", "/projects/members").then((r) => r.members),
   createProject: (data: ProjectInput) =>
     request<{ project: ProjectItem }>("POST", "/projects", data).then((r) => r.project),
@@ -478,6 +494,34 @@ export const api = {
     ).then((r) => r.file),
   downloadEmployeeFile: (id: string, name: string) => download(`/hr/files/${id}`, name),
   deleteEmployeeFile: (id: string) => request<void>("DELETE", `/hr/files/${id}`),
+
+  // CRM
+  crmOverview: () => request<CrmOverview>("GET", "/crm/overview"),
+  crmMembers: () => request<{ members: CrmMember[] }>("GET", "/crm/members").then((r) => r.members),
+  clients: () => request<{ clients: ClientRow[] }>("GET", "/crm/clients").then((r) => r.clients),
+  client: (id: string) => request<{ client: ClientDetail }>("GET", `/crm/clients/${id}`).then((r) => r.client),
+  createClient: (data: ClientInput) => request<{ client: ClientDetail }>("POST", "/crm/clients", data).then((r) => r.client),
+  updateClient: (id: string, data: ClientInput) => request<{ client: ClientDetail }>("PATCH", `/crm/clients/${id}`, data).then((r) => r.client),
+  deleteClient: (id: string) => request<void>("DELETE", `/crm/clients/${id}`),
+  addContact: (clientId: string, data: ContactInput) =>
+    request<{ client: ClientDetail }>("POST", `/crm/clients/${clientId}/contacts`, data).then((r) => r.client),
+  updateContact: (id: string, data: Partial<ContactInput>) =>
+    request<{ client: ClientDetail }>("PATCH", `/crm/contacts/${id}`, data).then((r) => r.client),
+  deleteContact: (id: string) => request<{ client: ClientDetail }>("DELETE", `/crm/contacts/${id}`).then((r) => r.client),
+  deals: (closedDays = 90) => request<{ deals: Deal[] }>("GET", `/crm/deals?closedDays=${closedDays}`).then((r) => r.deals),
+  deal: (id: string) => request<{ deal: DealDetail }>("GET", `/crm/deals/${id}`).then((r) => r.deal),
+  createDeal: (data: DealInput) => request<DealResult>("POST", "/crm/deals", data),
+  updateDeal: (id: string, data: DealInput) => request<DealResult>("PATCH", `/crm/deals/${id}`, data),
+  deleteDeal: (id: string) => request<void>("DELETE", `/crm/deals/${id}`),
+  crmActivities: (q: { clientId?: string; dealId?: string; followUps?: boolean; mine?: boolean }) =>
+    request<{ activities: Activity[] }>(
+      "GET",
+      `/crm/activities?${new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== false).map(([k, v]) => [k, String(v)]))}`,
+    ).then((r) => r.activities),
+  createActivity: (data: ActivityInput) => request<{ activity: Activity }>("POST", "/crm/activities", data).then((r) => r.activity),
+  updateActivity: (id: string, data: { subject?: string; body?: string | null; dueAt?: string | null; assigneeId?: string | null; done?: boolean }) =>
+    request<{ activity: Activity }>("PATCH", `/crm/activities/${id}`, data).then((r) => r.activity),
+  deleteActivity: (id: string) => request<void>("DELETE", `/crm/activities/${id}`),
 };
 
 /** POSTs a file as the raw request body (its type in X-File-Type), for uploads over the JSON size limit. */

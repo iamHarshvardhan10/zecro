@@ -12,7 +12,10 @@ export type ProjectItem = {
   description: string | null;
   /** Design, Development, Digital… (free text). */
   department: string | null;
-  client: string | null;
+  /** The CRM client it is for. */
+  client: { id: string; name: string } | null;
+  /** The won deal it came from. */
+  deal: { id: string; title: string } | null;
   lead: PersonRef | null;
   team: PersonRef[];
   status: ProjectStatus;
@@ -41,7 +44,12 @@ export type ProjectInput = {
   name: string;
   description: string | null;
   department: string | null;
-  clientName: string | null;
+  /** An existing CRM client… */
+  clientId: string | null;
+  /** …or a new client's name, added to the CRM. */
+  newClientName?: string | null;
+  /** The won deal it comes from (new projects only). */
+  dealId?: string | null;
   leadId: string | null;
   teamIds: string[];
   status: ProjectStatus;

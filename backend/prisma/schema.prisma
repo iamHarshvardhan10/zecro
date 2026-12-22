@@ -228,6 +228,7 @@ model Organization {
   inventorySettings  InventorySettings?
   inventoryAlerts    InventoryAlertLog[]
   employmentRecords  EmploymentRecord[]
+  crmActivities      CrmActivity[]
   hrSettings         HrSettings?
   hrChecklists       HrChecklist[]
   employeeFiles      EmployeeFile[]
@@ -327,6 +328,8 @@ model User {
   uploadedEmployeeFiles    EmployeeFile[]     @relation("EmployeeFileUploader")
   employeeLetters          EmployeeLetter[]   @relation("EmployeeLetterOwner")
   createdEmployeeLetters   EmployeeLetter[]   @relation("EmployeeLetterCreator")
+  assignedCrmActivities    CrmActivity[]      @relation("CrmActivityAssignee")
+  createdCrmActivities     CrmActivity[]      @relation("CrmActivityCreator")
 
   @@index([organizationId])
   @@index([roleId])
@@ -358,52 +361,133 @@ model Invitation {
 // CRM
 // ==================================================================
 
+// A customer: a company you work for. Projects, deals (Lead), invoices and proposals belong to it.
+// ownerId is the account manager. Without the crm.all permission a member sees only the clients they
+// own and the ones they own a deal for.
 model Client {
   id             String       @id @default(uuid())
   organizationId String
-  name           String
-  company        String
-  email          String
-  phone          String?
+  name           String // company / display name
+  legalName      String? // as on invoices, if different
   industry       String?
+  website        String?
+  email          String? // general email (accounts@…)
+  phone          String?
+  gstin          String?
+  billingAddress String?
+  city           String?
+  state          String?
+  country        String?
+  source         String? // referral, website, LinkedIn…
+  notes          String?
   status         ClientStatus @default(active)
-  lifetimeValue  Decimal      @default(0) @db.Decimal(14, 2)
   ownerId        String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  owner        User?        @relation("ClientOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  owner        User?           @relation("ClientOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  contacts     ClientContact[]
   leads        Lead[]
   projects     Project[]
   invoices     Invoice[]
   proposals    Proposal[]
+  activities   CrmActivity[]
 
   @@index([organizationId, status])
+  @@index([organizationId, name])
   @@index([ownerId])
 }
 
+// A person at a client: the decision maker, accounts, project contact…
+model ClientContact {
+  id          String   @id @default(uuid())
+  clientId    String
+  name        String
+  designation String?
+  email       String?
+  phone       String?
+  isPrimary   Boolean  @default(false)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+}
+
+// A deal in the sales pipeline (called a deal on the CRM page). company/contact describe a prospect
+// that isn't a client yet; clientId is set for an existing client, or when the deal is won (the
+// company then becomes a client). A won deal can start a project (Project.dealId).
 model Lead {
   id             String    @id @default(uuid())
   organizationId String
   title          String
-  company        String
-  contact        String
+  company        String? // prospect company, when clientId is not set
+  contact        String? // prospect contact name
+  contactEmail   String?
+  contactPhone   String?
   value          Decimal   @default(0) @db.Decimal(14, 2)
   stage          LeadStage @default(new)
-  probability    Int       @default(0) // 0-100
+  probability    Int       @default(10) // 0-100
   expectedClose  DateTime? @db.Date
+  source         String?
+  notes          String?
+  lostReason     String?
+  closedAt       DateTime?
   ownerId        String?
-  clientId       String? // set once the lead converts
+  clientId       String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  owner        User?        @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
-  client       Client?      @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  owner        User?         @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  client       Client?       @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  projects     Project[]     @relation("ProjectDeal")
+  activities   CrmActivity[]
 
   @@index([organizationId, stage])
   @@index([ownerId])
+  @@index([clientId])
+}
+
+enum CrmActivityType {
+  call
+  meeting
+  email
+  note
+  task
+}
+
+// Something done or to do with a client or deal. A logged call / meeting / email / note has doneAt
+// set; a follow-up has dueAt and no doneAt until it is done.
+model CrmActivity {
+  id             String          @id @default(uuid())
+  organizationId String
+  type           CrmActivityType
+  subject        String
+  body           String?
+  clientId       String?
+  dealId         String?
+  dueAt          DateTime?
+  doneAt         DateTime?
+  assigneeId     String? // who does the follow-up
+  createdById    String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client       Client?      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  deal         Lead?        @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  assignee     User?        @relation("CrmActivityAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdBy    User?        @relation("CrmActivityCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, dueAt])
+  @@index([clientId])
+  @@index([dealId])
+  @@index([assigneeId, doneAt])
+  @@index([createdById])
 }
 
 // ==================================================================
@@ -420,8 +504,8 @@ model Project {
   description    String?
   department     String? // e.g. "Design", "Development", "Digital"
   clientId       String?
-  clientName     String? // free-text client until projects are linked to CRM clients
-  leadId         String?
+  leadId         String? // the project lead (a member)
+  dealId         String? // the won deal it came from
   status         ProjectStatus @default(planning)
   progress       Int           @default(0) // 0-100
   budget         Decimal       @default(0) @db.Decimal(14, 2)
@@ -435,6 +519,7 @@ model Project {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   client       Client?      @relation(fields: [clientId], references: [id], onDelete: SetNull)
   lead         User?        @relation("ProjectLead", fields: [leadId], references: [id], onDelete: SetNull)
+  deal         Lead?        @relation("ProjectDeal", fields: [dealId], references: [id], onDelete: SetNull)
   team         User[]       @relation("ProjectTeam")
   tasks        Task[]
 
@@ -442,6 +527,7 @@ model Project {
   @@index([organizationId, department])
   @@index([clientId])
   @@index([leadId])
+  @@index([dealId])
 }
 
 // Daily work items. Each task belongs to a day (dueDate) and an employee (assignee);

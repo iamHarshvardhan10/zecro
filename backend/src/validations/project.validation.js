@@ -8,7 +8,11 @@ export const projectSchema = z
     name: z.string({ error: 'Give the project a name' }).trim().min(2, 'Give the project a name').max(150, 'Keep the name under 150 characters'),
     description: optionalText(5000),
     department: optionalText(100),
-    clientName: optionalText(150),
+    // A CRM client, or a new client's name (added to the CRM).
+    clientId: z.uuid({ error: 'Choose a client' }).nullish(),
+    newClientName: optionalText(150),
+    // The won deal this project came from (creating only).
+    dealId: z.uuid({ error: 'Invalid deal' }).nullish(),
     leadId: z.uuid({ error: 'Choose a project lead from the team' }).nullish(),
     teamIds: z.array(z.uuid({ error: 'Invalid team member' })).max(100, 'At most 100 people on a project').default([]),
     status: z.enum(['planning', 'active', 'on_hold', 'completed'], { error: 'Choose a status' }).default('planning'),

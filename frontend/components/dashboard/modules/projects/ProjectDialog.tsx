@@ -34,6 +34,8 @@ type ProjectDialogProps = {
   departments: string[];
   /** Department to start a new project in (e.g. the group whose "Add" was clicked). */
   defaultDepartment?: string | null;
+  /** Prefill for a new project, e.g. from a won deal in the CRM. */
+  initial?: { name?: string; clientId?: string | null; dealId?: string | null; description?: string | null } | null;
   onSaved: (project: ProjectItem, created: boolean) => void;
   onDeleted: (project: ProjectItem) => void;
 };
@@ -51,11 +53,15 @@ export function ProjectDialog(props: ProjectDialogProps) {
 const STATUS_OPTIONS = (Object.keys(PROJECT_STATUS) as ProjectStatus[]).map((s) => ({ value: s, label: PROJECT_STATUS[s].label }));
 const ACCENTS: Accent[] = ["purple", "blue", "lime"];
 const NO_LEAD = "none";
+const NO_CLIENT = "";
+const NEW_CLIENT = "__new";
 
-function ProjectForm({ onOpenChange, project, departments, defaultDepartment, onSaved, onDeleted }: ProjectDialogProps) {
-  const [name, setName] = useState(project?.name ?? "");
+function ProjectForm({ onOpenChange, project, departments, defaultDepartment, initial, onSaved, onDeleted }: ProjectDialogProps) {
+  const [name, setName] = useState(project?.name ?? initial?.name ?? "");
   const [department, setDepartment] = useState(project?.department ?? defaultDepartment ?? "");
-  const [client, setClient] = useState(project?.client ?? "");
+  const [clientId, setClientId] = useState(project?.client?.id ?? initial?.clientId ?? NO_CLIENT);
+  const [newClientName, setNewClientName] = useState("");
+  const [clients, setClients] = useState<{ id: string; name: string; status: string }[] | null>(null);
   const [status, setStatus] = useState<ProjectStatus>(project?.status ?? "planning");
   const [progress, setProgress] = useState(project?.progress ?? 0);
   const [startDate, setStartDate] = useState(project?.startDate ?? "");
@@ -63,7 +69,7 @@ function ProjectForm({ onOpenChange, project, departments, defaultDepartment, on
   const [leadId, setLeadId] = useState(project?.lead?.id ?? NO_LEAD);
   const [teamIds, setTeamIds] = useState<string[]>(project?.team.map((p) => p.id) ?? []);
   const [accent, setAccent] = useState<Accent>(project?.accent ?? "purple");
-  const [description, setDescription] = useState(project?.description ?? "");
+  const [description, setDescription] = useState(project?.description ?? initial?.description ?? "");
 
   const [members, setMembers] = useState<ProjectMember[] | null>(null);
   const [memberQuery, setMemberQuery] = useState("");
@@ -71,6 +77,18 @@ function ProjectForm({ onOpenChange, project, departments, defaultDepartment, on
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState<"save" | "delete" | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  // Clients from the CRM.
+  useEffect(() => {
+    let cancelled = false;
+    api.projectClients().then(
+      (list) => !cancelled && setClients(list),
+      () => !cancelled && setClients([]),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -105,6 +123,10 @@ function ProjectForm({ onOpenChange, project, departments, defaultDepartment, on
       setErrors({ name: "Give the project a name" });
       return;
     }
+    if (clientId === NEW_CLIENT && !newClientName.trim()) {
+      setErrors({ newClientName: "Type the client’s name, or choose “No client”" });
+      return;
+    }
     setPending("save");
     setErrors({});
     setFormError(null);
@@ -113,7 +135,9 @@ function ProjectForm({ onOpenChange, project, departments, defaultDepartment, on
         name: name.trim(),
         description: description.trim() || null,
         department: department.trim() || null,
-        clientName: client.trim() || null,
+        clientId: clientId === NEW_CLIENT || clientId === NO_CLIENT ? null : clientId,
+        newClientName: clientId === NEW_CLIENT ? newClientName.trim() : null,
+        ...(!project && initial?.dealId ? { dealId: initial.dealId } : {}),
         leadId: leadId === NO_LEAD ? null : leadId,
         teamIds,
         status,
@@ -184,15 +208,40 @@ function ProjectForm({ onOpenChange, project, departments, defaultDepartment, on
           </datalist>
         </FormField>
 
-        <FormField id="project-client" label="Client" error={errors.clientName}>
-          <Input
+        <FormField
+          id="project-client"
+          label="Client"
+          error={errors.clientId}
+          hint={project?.deal ? `From the deal “${project.deal.title}”` : !project && initial?.dealId ? "From the won deal" : "Clients come from the CRM"}
+        >
+          <SelectField
             id="project-client"
-            value={client}
-            onChange={(e) => setClient(e.target.value)}
-            maxLength={150}
-            placeholder="Optional"
+            value={clientId}
+            onChange={setClientId}
+            disabled={!clients}
+            placeholder={clients ? "No client" : "Loading clients…"}
+            options={[
+              { value: NO_CLIENT, label: "No client (internal)" },
+              ...(clients ?? [])
+                .filter((c) => c.status !== "churned" || c.id === clientId)
+                .map((c) => ({ value: c.id, label: c.status === "active" ? c.name : `${c.name} (${c.status})` })),
+              { value: NEW_CLIENT, label: "+ New client…" },
+            ]}
           />
         </FormField>
+
+        {clientId === NEW_CLIENT && (
+          <FormField id="project-new-client" label="New client’s name" error={errors.newClientName} hint="Added to the CRM; fill in contacts and GSTIN there">
+            <Input
+              id="project-new-client"
+              value={newClientName}
+              onChange={(e) => setNewClientName(e.target.value)}
+              maxLength={150}
+              placeholder="e.g. Acme Studio"
+              autoFocus
+            />
+          </FormField>
+        )}
 
         <FormField id="project-status" label="Status">
           <SelectField<ProjectStatus> id="project-status" value={status} onChange={setStatus} options={STATUS_OPTIONS} />
