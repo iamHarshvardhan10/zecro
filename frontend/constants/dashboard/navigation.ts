@@ -11,6 +11,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   ListChecks,
+  MessageCircleMore,
   MessagesSquare,
   Network,
   Receipt,
@@ -28,6 +29,7 @@ export const DASHBOARD_NAV: NavGroup[] = [
     label: "General",
     items: [
       { title: "Overview", href: "/dashboard", icon: LayoutDashboard },
+      { title: "Connect", href: "/dashboard/connect", icon: MessageCircleMore },
       { title: "Reports", href: "/dashboard/reports", icon: BarChart3 },
     ],
   },

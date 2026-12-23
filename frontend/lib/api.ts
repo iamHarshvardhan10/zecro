@@ -129,6 +129,18 @@ import type {
   RecurringInput,
   Statement,
 } from "@/types/invoices";
+import type {
+  Channel,
+  ChannelDetail,
+  ChannelFile,
+  ConnectBootstrap,
+  ConnectSettings,
+  ConnectStatus,
+  ListedMessage,
+  Message,
+  MessagePage,
+} from "@/types/connect";
+import type { Overview } from "@/types/overview";
 import type { ProjectInput, ProjectItem, ProjectList, ProjectMember } from "@/types/projects";
 import type {
   ProposalDetail,
@@ -215,6 +227,9 @@ export const api = {
   login: (email: string, password: string) => request<Session>("POST", "/auth/login", { email, password }),
   logout: () => request<{ message: string }>("POST", "/auth/logout"),
   me: () => request<Session>("GET", "/auth/me"),
+
+  // Overview (sections depend on the member's permissions)
+  overview: () => request<Overview>("GET", "/overview"),
 
   // Plans
   plans: () => request<{ plans: Plan[] }>("GET", "/plans").then((r) => r.plans),
@@ -622,6 +637,65 @@ export const api = {
   publicInvoice: (token: string, preview = false) =>
     request<PublicInvoice>("GET", `/public/invoices/${encodeURIComponent(token)}${preview ? "?preview=1" : ""}`),
   publicInvoicePdfUrl: (token: string) => `/api/public/invoices/${encodeURIComponent(token)}/pdf`,
+
+  // Zecro Connect (team chat). Live updates come from EventSource("/api/connect/events").
+  connectBootstrap: () => request<ConnectBootstrap>("GET", "/connect/bootstrap"),
+  connectUnread: () => request<{ enabled: boolean; unread: number; mentions: number; dnd: boolean }>("GET", "/connect/unread"),
+  connectSettings: () => request<{ settings: ConnectSettings }>("GET", "/connect/settings").then((r) => r.settings),
+  updateConnectSettings: (data: Partial<Pick<ConnectSettings, "enabled" | "membersCanCreate" | "updatesChannelId" | "updateEvents">>) =>
+    request<{ settings: ConnectSettings }>("PUT", "/connect/settings", data).then((r) => r.settings),
+  browseChannels: (archived = false) =>
+    request<{ channels: Channel[] }>("GET", `/connect/channels${archived ? "?archived=true" : ""}`).then((r) => r.channels),
+  createChannel: (data: { name: string; kind: "public" | "private"; topic?: string; description?: string; memberIds?: string[] }) =>
+    request<{ channel: ChannelDetail }>("POST", "/connect/channels", data).then((r) => r.channel),
+  openDirect: (userIds: string[]) =>
+    request<{ channel: ChannelDetail }>("POST", "/connect/direct", { userIds }).then((r) => r.channel),
+  channel: (id: string) => request<{ channel: ChannelDetail }>("GET", `/connect/channels/${id}`).then((r) => r.channel),
+  updateChannel: (id: string, data: { name?: string; topic?: string | null; description?: string | null; kind?: "public" | "private" }) =>
+    request<{ channel: ChannelDetail }>("PATCH", `/connect/channels/${id}`, data).then((r) => r.channel),
+  archiveChannel: (id: string, archived: boolean) =>
+    request<{ channel: ChannelDetail }>("POST", `/connect/channels/${id}/archive`, { archived }).then((r) => r.channel),
+  deleteChannel: (id: string) => request<void>("DELETE", `/connect/channels/${id}`),
+  joinChannel: (id: string) => request<{ channel: ChannelDetail }>("POST", `/connect/channels/${id}/join`).then((r) => r.channel),
+  leaveChannel: (id: string) => request<void>("POST", `/connect/channels/${id}/leave`),
+  addChannelMembers: (id: string, userIds: string[]) =>
+    request<{ channel: ChannelDetail }>("POST", `/connect/channels/${id}/members`, { userIds }).then((r) => r.channel),
+  removeChannelMember: (id: string, userId: string) => request<unknown>("DELETE", `/connect/channels/${id}/members/${userId}`),
+  setChannelAdmin: (id: string, userId: string, isAdmin: boolean) =>
+    request<{ channel: ChannelDetail }>("PUT", `/connect/channels/${id}/members/${userId}/admin`, { isAdmin }).then((r) => r.channel),
+  updateMembership: (id: string, data: { muted?: boolean; starred?: boolean }) => request<unknown>("PATCH", `/connect/channels/${id}/me`, data),
+  markChannelRead: (id: string) => request<{ lastReadAt: string | null }>("POST", `/connect/channels/${id}/read`),
+  sendTyping: (id: string, parentId: string | null) => request<void>("POST", `/connect/channels/${id}/typing`, { parentId }),
+  channelMessages: (id: string, q: { before?: string; after?: string; around?: string; limit?: number } = {}) =>
+    request<MessagePage>(
+      "GET",
+      `/connect/channels/${id}/messages?${new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]))}`,
+    ),
+  postMessage: (id: string, data: { body: string; parentId?: string | null; alsoInChannel?: boolean; attachmentIds?: string[] }) =>
+    request<{ message: Message }>("POST", `/connect/channels/${id}/messages`, data).then((r) => r.message),
+  channelPins: (id: string) => request<{ messages: ListedMessage[] }>("GET", `/connect/channels/${id}/pins`).then((r) => r.messages),
+  channelFiles: (id: string) => request<{ files: ChannelFile[] }>("GET", `/connect/channels/${id}/files`).then((r) => r.files),
+  thread: (messageId: string) => request<{ parent: Message; replies: Message[] }>("GET", `/connect/messages/${messageId}/thread`),
+  editMessage: (id: string, body: string) => request<unknown>("PATCH", `/connect/messages/${id}`, { body }),
+  deleteMessage: (id: string) => request<void>("DELETE", `/connect/messages/${id}`),
+  toggleReaction: (id: string, emoji: string) => request<unknown>("POST", `/connect/messages/${id}/reactions`, { emoji }),
+  pinMessage: (id: string, pinned: boolean) => request<unknown>("POST", `/connect/messages/${id}/pin`, { pinned }),
+  saveMessage: (id: string, saved: boolean) => request<{ saved: boolean }>("POST", `/connect/messages/${id}/save`, { saved }),
+  savedMessages: () => request<{ messages: ListedMessage[] }>("GET", "/connect/saved").then((r) => r.messages),
+  connectActivity: () => request<{ messages: ListedMessage[] }>("GET", "/connect/activity").then((r) => r.messages),
+  connectSearch: (q: { q: string; channelId?: string; userId?: string }) =>
+    request<{ messages: ListedMessage[]; channels: { id: string; name: string; kind: "public" | "private"; topic: string | null; archivedAt: string | null }[] }>(
+      "GET",
+      `/connect/search?${new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][])}`,
+    ),
+  uploadConnectFile: (file: File) =>
+    uploadRaw<{ file: { id: string; name: string; contentType: string; size: number } }>(
+      `/connect/files?${new URLSearchParams({ name: file.name || "file" })}`,
+      file,
+    ).then((r) => r.file),
+  connectFileUrl: (id: string, download = false) => `/api/connect/files/${id}${download ? "?download=1" : ""}`,
+  setConnectStatus: (data: { statusEmoji?: string | null; statusText?: string | null; statusUntil?: string | null; dndUntil?: string | null }) =>
+    request<{ status: ConnectStatus }>("PUT", "/connect/me/status", data).then((r) => r.status),
 };
 
 /** POSTs a file as the raw request body (its type in X-File-Type), for uploads over the JSON size limit. */

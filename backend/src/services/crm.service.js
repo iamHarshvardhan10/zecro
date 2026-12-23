@@ -1,6 +1,7 @@
 import prisma from '../libs/prisma.js'
 import ApiError from '../utils/ApiError.js'
 import { logActivity } from './activity.service.js'
+import { inr, postAppUpdate } from './connectApp.js'
 
 // CRM: clients (with contacts), the deals pipeline (Lead rows), and activities / follow-ups.
 //
@@ -307,7 +308,10 @@ export const createDeal = async (req, { ownerId, ...data }) => {
     },
   })
   logActivity({ organizationId: req.orgId, actorId: req.user.id, action: 'added the deal', target: deal.title })
-  if (stage === 'won') return winDeal(req, deal.id)
+  if (stage === 'won') {
+    announceWin(req, deal)
+    return winDeal(req, deal.id)
+  }
   return { deal: await getDeal(req, deal.id), clientCreated: false }
 }
 
@@ -370,9 +374,20 @@ export const updateDeal = async (req, id, { ownerId, ...data }) => {
   if (stageChanged) {
     logActivity({ organizationId: req.orgId, actorId: req.user.id, action: `moved the deal to ${data.stage}:`, target: current.title })
   }
-  if (stageChanged && data.stage === 'won') return winDeal(req, id)
+  if (stageChanged && data.stage === 'won') {
+    announceWin(req, { ...current, ...data })
+    return winDeal(req, id)
+  }
   return { deal: await getDeal(req, id), clientCreated: false }
 }
+
+/** Zecro Connect app update for a won deal. */
+const announceWin = (req, deal) =>
+  postAppUpdate(req.orgId, 'deal_won', {
+    title: 'Deal won',
+    text: `${req.user.name} won *${deal.title}*${Number(deal.value) ? ` (${inr(deal.value)})` : ''} 🎉`,
+    href: '/dashboard/crm',
+  })
 
 export const removeDeal = async (req, id) => {
   const deal = await findDeal(req, id)

@@ -4,6 +4,7 @@ import { sendMail } from '../mail/mailer.js'
 import { describeDates, leaveDecisionEmail, leaveRequestEmail } from '../mail/templates/leave.js'
 import ApiError from '../utils/ApiError.js'
 import { logActivity } from './activity.service.js'
+import { postAppUpdate } from './connectApp.js'
 import { weeklyOffOf } from './payroll.service.js'
 import { isWorkingDay } from './payrollCalc.js'
 
@@ -96,7 +97,7 @@ const balances = async (organizationId, userIds, year) => {
   return result
 }
 
-const balanceOf = async (organizationId, userId, year) =>
+export const balanceOf = async (organizationId, userId, year) =>
   (await balances(organizationId, [userId], year)).get(userId) ?? emptyBalance(year)
 
 // ---------- Requests ----------
@@ -237,6 +238,11 @@ export const apply = async (req, input) => {
   })
   const results = await Promise.all(recipients.map(({ email: to }) => sendMail({ to, replyTo: user.email, ...email })))
   await logActivity({ organizationId: orgId, actorId: user.id, action: 'asked for leave:', target: describeDates(request) })
+  postAppUpdate(orgId, 'leave_requested', {
+    title: 'Leave request',
+    text: `${user.name} asked for ${days === 0.5 ? 'a half day' : `${days} day${days === 1 ? '' : 's'}`} of ${input.type} leave: ${describeDates(request)}`,
+    href: '/dashboard/leaves',
+  })
 
   return {
     request: serialize(req, request),

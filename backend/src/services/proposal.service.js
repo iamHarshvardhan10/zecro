@@ -6,6 +6,7 @@ import { proposalEmail, proposalOwnerEmail } from '../mail/templates/proposal.js
 import ApiError from '../utils/ApiError.js'
 import { DEFAULT_PAGE, fillFields, sanitizeDocumentHtml } from '../utils/documentHtml.js'
 import { logActivity } from './activity.service.js'
+import { inr, postAppUpdate } from './connectApp.js'
 import { dealAccepted, dealProposalSent, recordActivity } from './crm.service.js'
 import { renderFile } from './document.service.js'
 import { amountInWords, money } from './payrollCalc.js'
@@ -610,6 +611,14 @@ const respond = async (p, { outcome, name, email, reason, ip, viaLink, actorId }
     clientId: p.clientId,
     dealId: p.dealId,
     createdById: actorId ?? null,
+  })
+  postAppUpdate(p.organizationId, outcome === 'accepted' ? 'proposal_accepted' : 'proposal_declined', {
+    title: outcome === 'accepted' ? 'Proposal accepted' : 'Proposal declined',
+    text:
+      outcome === 'accepted'
+        ? `*${p.number} · ${p.title}* was accepted${name ? ` by ${name}` : ''}${Number(p.value) ? ` (${inr(p.value)})` : ''} 🎉`
+        : `*${p.number} · ${p.title}* was declined${reason ? `: ${reason}` : ''}`,
+    href: '/dashboard/proposals',
   })
   if (outcome === 'accepted') {
     const won = await dealAccepted(p.organizationId, p.dealId, actorId ?? p.ownerId)

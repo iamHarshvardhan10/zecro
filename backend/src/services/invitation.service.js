@@ -8,6 +8,7 @@ import { invitationEmail } from '../mail/templates/invitation.js'
 import { assertSeatsAvailable } from './plan.service.js'
 import { assertCanGrant, findOrgRole } from './role.service.js'
 import { hashPassword } from './auth.service.js'
+import { postAppUpdate } from './connectApp.js'
 import { logActivity } from './activity.service.js'
 import { TTL, invalidateOrgLists, keys, remember } from './cache.service.js'
 
@@ -200,5 +201,6 @@ export const acceptInvitation = async (token, { name, password }) => {
 
   await invalidateOrgLists(user.organizationId)
   await logActivity({ organizationId: user.organizationId, actorId: user.id, action: 'joined the organization', target: user.email })
+  postAppUpdate(user.organizationId, 'member_joined', { title: 'New teammate', text: `${user.name} just joined the team. Say hello 👋`, href: '/dashboard/team' })
   return user.id
 }

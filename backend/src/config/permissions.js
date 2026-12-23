@@ -81,6 +81,14 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    module: 'connect',
+    label: 'Zecro Connect (team chat)',
+    // Every member can chat; this is for running the workspace.
+    permissions: [
+      { key: 'connect.manage', label: 'Connect settings & app updates; rename, archive or delete any channel and message' },
+    ],
+  },
+  {
     module: 'reports',
     label: 'Reports',
     permissions: [{ key: 'reports.view', label: 'View & export reports' }],

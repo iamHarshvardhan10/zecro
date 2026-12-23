@@ -273,6 +273,10 @@ model Organization {
   payrollSettings    PayrollSettings?
   employeeSalaries   EmployeeSalary[]
   payslips           Payslip[]
+  chatSettings       ChatSettings?
+  chatChannels       ChatChannel[]
+  chatMessages       ChatMessage[]
+  chatAttachments    ChatAttachment[]
 
   @@index([planId])
 }
@@ -361,6 +365,14 @@ model User {
   recordedPayments         InvoicePayment[]   @relation("InvoicePaymentRecorder")
   createdCreditNotes       CreditNote[]       @relation("CreditNoteCreator")
   createdRecurringInvoices RecurringInvoice[] @relation("RecurringInvoiceCreator")
+  chatMemberships          ChatMember[]
+  chatMessages             ChatMessage[]      @relation("ChatMessageAuthor")
+  pinnedChatMessages       ChatMessage[]      @relation("ChatMessagePinnedBy")
+  chatReactions            ChatReaction[]
+  chatAttachments          ChatAttachment[]
+  savedChatMessages        ChatSavedMessage[]
+  chatProfile              ChatProfile?
+  createdChatChannels      ChatChannel[]      @relation("ChatChannelCreator")
 
   @@index([organizationId])
   @@index([roleId])
@@ -1920,4 +1932,183 @@ model Notification {
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, read])
+}
+
+// ==================================================================
+// Zecro Connect (team chat)
+// ==================================================================
+// Every organization has its own Connect workspace: channels (public / private), direct messages
+// (one-to-one or a small group), threads, reactions, mentions, files, pins and saved messages.
+// Messages arrive live over Server-Sent Events (connectRealtime.js). Zecro itself can post app
+// updates (deal won, payment received…) to a channel chosen in Settings → Integrations.
+//
+// Message bodies are plain text with light formatting (*bold*, _italic_, ~strike~, `code`,
+// ```blocks```). Mentions are stored as tokens: <@userId>, <!channel>, <!here>.
+
+enum ChatChannelKind {
+  public
+  private
+  direct // a DM or group DM; its members are fixed by dmKey
+}
+
+// One row per organization, created on first save (defaults apply until then).
+model ChatSettings {
+  id               String   @id @default(uuid())
+  organizationId   String   @unique
+  enabled          Boolean  @default(true)
+  // Members without connect.manage may create channels.
+  membersCanCreate Boolean  @default(true)
+  // App updates from other modules are posted here (null = off).
+  updatesChannelId String?
+  updateEvents     String[] @default(["deal_won", "proposal_accepted", "invoice_payment", "leave_requested", "member_joined"])
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model ChatChannel {
+  id             String          @id @default(uuid())
+  organizationId String
+  kind           ChatChannelKind
+  name           String? // lower-case, no spaces ("general"); null for direct messages
+  topic          String?
+  description    String?
+  // Everyone joins default channels automatically (e.g. #general) and can't leave them.
+  isDefault      Boolean         @default(false)
+  // Sorted member ids joined with ":" so a DM between the same people is reused.
+  dmKey          String?
+  archivedAt     DateTime?
+  lastMessageAt  DateTime?
+  createdById    String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User?         @relation("ChatChannelCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  members      ChatMember[]
+  messages     ChatMessage[]
+
+  @@unique([organizationId, name])
+  @@unique([organizationId, dmKey])
+  @@index([organizationId, kind])
+  @@index([createdById])
+}
+
+model ChatMember {
+  id         String   @id @default(uuid())
+  channelId  String
+  userId     String
+  isAdmin    Boolean  @default(false) // can rename, set the topic, add / remove members (private channels)
+  lastReadAt DateTime @default(now())
+  muted      Boolean  @default(false)
+  starred    Boolean  @default(false)
+  joinedAt   DateTime @default(now())
+
+  channel ChatChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, userId])
+  @@index([userId])
+}
+
+model ChatMessage {
+  id             String    @id @default(uuid())
+  organizationId String
+  channelId      String
+  userId         String? // null for app updates posted by Zecro
+  parentId       String? // set on a thread reply
+  body           String
+  kind           String    @default("message") // message | system (joined, renamed…) | app (Zecro update)
+  mentions       String[]  @default([]) // user ids mentioned
+  mentionsAll    Boolean   @default(false) // <!channel> or <!here>
+  // A thread reply also shown in the channel ("Also send to #channel").
+  alsoInChannel  Boolean   @default(false)
+  replyCount     Int       @default(0)
+  lastReplyAt    DateTime?
+  replyUserIds   String[]  @default([]) // who replied, for the thread avatars and following
+  meta           Json? // app updates: { event, href, title }
+  editedAt       DateTime?
+  deletedAt      DateTime?
+  pinnedAt       DateTime?
+  pinnedById     String?
+  createdAt      DateTime  @default(now())
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  channel      ChatChannel        @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  user         User?              @relation("ChatMessageAuthor", fields: [userId], references: [id], onDelete: SetNull)
+  pinnedBy     User?              @relation("ChatMessagePinnedBy", fields: [pinnedById], references: [id], onDelete: SetNull)
+  parent       ChatMessage?       @relation("ChatThread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies      ChatMessage[]      @relation("ChatThread")
+  reactions    ChatReaction[]
+  attachments  ChatAttachment[]
+  savedBy      ChatSavedMessage[]
+
+  @@index([channelId, createdAt])
+  @@index([parentId, createdAt])
+  @@index([organizationId, createdAt])
+  @@index([userId])
+  @@index([pinnedById])
+}
+
+model ChatReaction {
+  id        String   @id @default(uuid())
+  messageId String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+
+  message ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji])
+  @@index([userId])
+}
+
+// A file shared in a message, stored in the database (up to 10 MB). Uploaded first, then attached
+// when the message is sent; unattached uploads older than a day are cleaned up.
+model ChatAttachment {
+  id             String   @id @default(uuid())
+  organizationId String
+  messageId      String?
+  uploadedById   String?
+  name           String
+  contentType    String
+  size           Int
+  data           Bytes
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  message      ChatMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  uploadedBy   User?        @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([messageId])
+  @@index([organizationId, createdAt])
+  @@index([uploadedById])
+}
+
+model ChatSavedMessage {
+  id        String   @id @default(uuid())
+  userId    String
+  messageId String
+  createdAt DateTime @default(now())
+
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, messageId])
+  @@index([messageId])
+}
+
+// A member's status in Connect ("🌴 On holiday") and do-not-disturb.
+model ChatProfile {
+  id          String    @id @default(uuid())
+  userId      String    @unique
+  statusEmoji String?
+  statusText  String?
+  statusUntil DateTime?
+  dndUntil    DateTime? // no notifications until then
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

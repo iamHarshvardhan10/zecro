@@ -5,7 +5,6 @@ import {
   CalendarDays,
   CreditCard,
   FileWarning,
-  Hash,
   Mail,
   MessageSquare,
   PackageX,
@@ -19,6 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { BillingSettings } from "./BillingSettings";
 import { CompanySettings } from "./CompanySettings";
+import { ConnectIntegration } from "./ConnectIntegration";
 import { ProfileSettings } from "./ProfileSettings";
 import { RolesSettings } from "./RolesSettings";
 import { TeamSettings } from "./TeamSettings";
@@ -32,7 +32,6 @@ const NOTIFICATION_TOGGLES: ToggleItem[] = [
 ];
 
 const INTEGRATION_TOGGLES: ToggleItem[] = [
-  { id: "slack", label: "Slack", description: "Post deal and invoice updates to a channel", icon: Hash, defaultOn: true },
   { id: "gcal", label: "Google Calendar", description: "Two-way sync for meetings and site visits", icon: CalendarDays, defaultOn: true },
   { id: "stripe", label: "Stripe", description: "Accept card payments on invoices", icon: CreditCard },
   { id: "zapier", label: "Zapier", description: "Connect 5,000+ apps with automations", icon: Zap },
@@ -88,8 +87,10 @@ export function SettingsView() {
           <ToggleList items={NOTIFICATION_TOGGLES} />
         </SectionCard>
       </TabsContent>
-      <TabsContent value="integrations">
-        <SectionCard title="Integrations" description="Connect the tools your team already uses">
+      <TabsContent value="integrations" className="space-y-6">
+        {/* Team chat is built in (Zecro Connect) instead of an outside Slack workspace. */}
+        <ConnectIntegration />
+        <SectionCard title="Other integrations" description="Connect the tools your team already uses">
           <ToggleList items={INTEGRATION_TOGGLES} />
         </SectionCard>
       </TabsContent>

@@ -19,6 +19,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+import { useConnect } from "@/components/dashboard/modules/connect/ConnectProvider";
 import { DASHBOARD_NAV, DASHBOARD_ROOT } from "@/constants/dashboard/navigation";
 import { SITE } from "@/constants/site";
 import { usePermission, useSession } from "@/hooks/useSession";
@@ -44,7 +45,11 @@ export function AppSidebar() {
     (invoice) => invoice.status === "overdue",
   ).length;
 
+  // Zecro Connect: mentions and DMs first, else unread messages (muted channels excluded).
+  const connect = useConnect().unread;
+
   const badges: Record<string, number> = {
+    "/dashboard/connect": connect.enabled ? connect.mentions || connect.unread : 0,
     "/dashboard/tasks": openTasks,
     "/dashboard/invoices": overdueInvoices,
   };

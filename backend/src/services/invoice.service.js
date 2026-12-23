@@ -6,6 +6,7 @@ import { invoiceEmail } from '../mail/templates/invoice.js'
 import ApiError from '../utils/ApiError.js'
 import { DEFAULT_PAGE, fillFields } from '../utils/documentHtml.js'
 import { logActivity } from './activity.service.js'
+import { inr, postAppUpdate } from './connectApp.js'
 import { recordActivity } from './crm.service.js'
 import { renderFile } from './document.service.js'
 import {
@@ -628,7 +629,13 @@ export const addPayment = async (req, id, data) => {
     createdById: req.user.id,
   })
   logActivity({ organizationId: req.orgId, actorId: req.user.id, action: 'recorded a payment on', target: `${inv.number} (₹${money(data.amount)})` })
-  return get(req, id)
+  const updated = await get(req, id)
+  postAppUpdate(req.orgId, 'invoice_payment', {
+    title: updated.status === 'paid' ? 'Invoice paid' : 'Payment received',
+    text: `${inr(data.amount + (data.tds ?? 0))} received from ${inv.client.name} on ${inv.number}${updated.status === 'paid' ? ' · paid in full ✅' : ` · ${inr(updated.balance)} still due`}`,
+    href: '/dashboard/invoices',
+  })
+  return updated
 }
 
 export const removePayment = async (req, paymentId) => {
