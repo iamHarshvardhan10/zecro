@@ -125,19 +125,12 @@ enum EventRecurrence {
   monthly
 }
 
-enum ExpenseCategory {
-  payroll
-  software
-  marketing
-  office
-  travel
-  equipment
-}
-
+// A claim: pending → approved → reimbursed (or rejected). A company expense is approved when entered.
 enum ExpenseStatus {
   pending
   approved
   rejected
+  reimbursed
 }
 
 enum LeaveType {
@@ -238,6 +231,7 @@ model Organization {
   events             CalendarEvent[]
   expenses           Expense[]
   budgets            Budget[]
+  vendorBills        VendorBill[]
   inventoryLocations InventoryLocation[]
   inventorySuppliers InventorySupplier[]
   inventoryItems     InventoryItem[]
@@ -277,6 +271,7 @@ model Organization {
   chatChannels       ChatChannel[]
   chatMessages       ChatMessage[]
   chatAttachments    ChatAttachment[]
+  meetings           Meeting[]
 
   @@index([planId])
 }
@@ -312,67 +307,74 @@ model User {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  organization             Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  role                     Role               @relation(fields: [roleId], references: [id], onDelete: NoAction)
-  sentInvitations          Invitation[]       @relation("InvitedBy")
+  organization             Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  role                     Role                 @relation(fields: [roleId], references: [id], onDelete: NoAction)
+  sentInvitations          Invitation[]         @relation("InvitedBy")
   employment               EmploymentRecord?
-  ownedClients             Client[]           @relation("ClientOwner")
-  ownedLeads               Lead[]             @relation("LeadOwner")
-  ownedProposals           Proposal[]         @relation("ProposalOwner")
-  projects                 Project[]          @relation("ProjectTeam")
-  ledProjects              Project[]          @relation("ProjectLead")
-  assignedTasks            Task[]             @relation("TaskAssignee")
-  createdTasks             Task[]             @relation("TaskCreator")
-  leaveRequests            LeaveRequest[]     @relation("LeaveRequester")
-  reviewedLeaves           LeaveRequest[]     @relation("LeaveReviewer")
+  ownedClients             Client[]             @relation("ClientOwner")
+  ownedLeads               Lead[]               @relation("LeadOwner")
+  ownedProposals           Proposal[]           @relation("ProposalOwner")
+  projects                 Project[]            @relation("ProjectTeam")
+  ledProjects              Project[]            @relation("ProjectLead")
+  assignedTasks            Task[]               @relation("TaskAssignee")
+  createdTasks             Task[]               @relation("TaskCreator")
+  leaveRequests            LeaveRequest[]       @relation("LeaveRequester")
+  reviewedLeaves           LeaveRequest[]       @relation("LeaveReviewer")
   leaveAllowances          LeaveAllowance[]
-  events                   CalendarEvent[]    @relation("EventAttendees")
-  createdEvents            CalendarEvent[]    @relation("EventCreator")
-  expenses                 Expense[]
+  events                   CalendarEvent[]      @relation("EventAttendees")
+  createdEvents            CalendarEvent[]      @relation("EventCreator")
+  submittedExpenses        Expense[]            @relation("ExpenseSubmitter")
+  reviewedExpenses         Expense[]            @relation("ExpenseReviewer")
+  createdVendorBills       VendorBill[]         @relation("VendorBillCreator")
+  recordedBillPayments     VendorBillPayment[]  @relation("VendorBillPaymentRecorder")
   activities               Activity[]
   notifications            Notification[]
-  discussionDays           DiscussionDay[]    @relation("DiscussionScribe")
-  discussionPoints         DiscussionPoint[]  @relation("DiscussionPointAuthor")
-  assignedDiscussionPoints DiscussionPoint[]  @relation("DiscussionPointAssignee")
-  profile                  MemberProfile?     @relation("ProfileUser")
-  directReports            MemberProfile[]    @relation("ProfileManager")
+  discussionDays           DiscussionDay[]      @relation("DiscussionScribe")
+  discussionPoints         DiscussionPoint[]    @relation("DiscussionPointAuthor")
+  assignedDiscussionPoints DiscussionPoint[]    @relation("DiscussionPointAssignee")
+  profile                  MemberProfile?       @relation("ProfileUser")
+  directReports            MemberProfile[]      @relation("ProfileManager")
   attendance               AttendanceRecord[]
-  addedNetworks            OfficeNetwork[]    @relation("OfficeNetworkAddedBy")
-  createdDocumentTemplates DocumentTemplate[] @relation("DocumentTemplateCreator")
-  createdDocuments         Document[]         @relation("DocumentCreator")
-  sentDocumentEmails       DocumentEmail[]    @relation("DocumentEmailSender")
+  addedNetworks            OfficeNetwork[]      @relation("OfficeNetworkAddedBy")
+  createdDocumentTemplates DocumentTemplate[]   @relation("DocumentTemplateCreator")
+  createdDocuments         Document[]           @relation("DocumentCreator")
+  sentDocumentEmails       DocumentEmail[]      @relation("DocumentEmailSender")
   salary                   EmployeeSalary?
-  payslips                 Payslip[]          @relation("PayslipEmployee")
-  generatedPayslips        Payslip[]          @relation("PayslipGeneratedBy")
-  stockMovements           StockMovement[]    @relation("StockMovementCreator")
-  purchaseOrders           PurchaseOrder[]    @relation("PurchaseOrderCreator")
-  assignedAssets           InventoryAsset[]   @relation("AssetAssignee")
-  assetEvents              AssetEvent[]       @relation("AssetEventMember")
-  recordedAssetEvents      AssetEvent[]       @relation("AssetEventBy")
-  hrChecklists             HrChecklist[]      @relation("HrChecklistMember")
-  createdHrChecklists      HrChecklist[]      @relation("HrChecklistCreator")
-  hrTasks                  HrChecklistTask[]  @relation("HrTaskAssignee")
-  doneHrTasks              HrChecklistTask[]  @relation("HrTaskDoneBy")
-  employeeFiles            EmployeeFile[]     @relation("EmployeeFileOwner")
-  uploadedEmployeeFiles    EmployeeFile[]     @relation("EmployeeFileUploader")
-  employeeLetters          EmployeeLetter[]   @relation("EmployeeLetterOwner")
-  createdEmployeeLetters   EmployeeLetter[]   @relation("EmployeeLetterCreator")
-  assignedCrmActivities    CrmActivity[]      @relation("CrmActivityAssignee")
-  createdCrmActivities     CrmActivity[]      @relation("CrmActivityCreator")
-  proposalVersions         ProposalVersion[]  @relation("ProposalVersionCreator")
-  proposalSections         ProposalSection[]  @relation("ProposalSectionCreator")
-  createdInvoices          Invoice[]          @relation("InvoiceCreator")
-  recordedPayments         InvoicePayment[]   @relation("InvoicePaymentRecorder")
-  createdCreditNotes       CreditNote[]       @relation("CreditNoteCreator")
-  createdRecurringInvoices RecurringInvoice[] @relation("RecurringInvoiceCreator")
+  payslips                 Payslip[]            @relation("PayslipEmployee")
+  generatedPayslips        Payslip[]            @relation("PayslipGeneratedBy")
+  stockMovements           StockMovement[]      @relation("StockMovementCreator")
+  purchaseOrders           PurchaseOrder[]      @relation("PurchaseOrderCreator")
+  assignedAssets           InventoryAsset[]     @relation("AssetAssignee")
+  assetEvents              AssetEvent[]         @relation("AssetEventMember")
+  recordedAssetEvents      AssetEvent[]         @relation("AssetEventBy")
+  hrChecklists             HrChecklist[]        @relation("HrChecklistMember")
+  createdHrChecklists      HrChecklist[]        @relation("HrChecklistCreator")
+  hrTasks                  HrChecklistTask[]    @relation("HrTaskAssignee")
+  doneHrTasks              HrChecklistTask[]    @relation("HrTaskDoneBy")
+  employeeFiles            EmployeeFile[]       @relation("EmployeeFileOwner")
+  uploadedEmployeeFiles    EmployeeFile[]       @relation("EmployeeFileUploader")
+  employeeLetters          EmployeeLetter[]     @relation("EmployeeLetterOwner")
+  createdEmployeeLetters   EmployeeLetter[]     @relation("EmployeeLetterCreator")
+  assignedCrmActivities    CrmActivity[]        @relation("CrmActivityAssignee")
+  createdCrmActivities     CrmActivity[]        @relation("CrmActivityCreator")
+  proposalVersions         ProposalVersion[]    @relation("ProposalVersionCreator")
+  proposalSections         ProposalSection[]    @relation("ProposalSectionCreator")
+  createdInvoices          Invoice[]            @relation("InvoiceCreator")
+  recordedPayments         InvoicePayment[]     @relation("InvoicePaymentRecorder")
+  createdCreditNotes       CreditNote[]         @relation("CreditNoteCreator")
+  createdRecurringInvoices RecurringInvoice[]   @relation("RecurringInvoiceCreator")
   chatMemberships          ChatMember[]
-  chatMessages             ChatMessage[]      @relation("ChatMessageAuthor")
-  pinnedChatMessages       ChatMessage[]      @relation("ChatMessagePinnedBy")
+  chatMessages             ChatMessage[]        @relation("ChatMessageAuthor")
+  pinnedChatMessages       ChatMessage[]        @relation("ChatMessagePinnedBy")
   chatReactions            ChatReaction[]
   chatAttachments          ChatAttachment[]
   savedChatMessages        ChatSavedMessage[]
   chatProfile              ChatProfile?
-  createdChatChannels      ChatChannel[]      @relation("ChatChannelCreator")
+  createdChatChannels      ChatChannel[]        @relation("ChatChannelCreator")
+  hostedMeetings           Meeting[]            @relation("MeetingHost")
+  meetingInvites           MeetingInvitee[]
+  meetingParticipations    MeetingParticipant[]
+  meetingRecordings        MeetingRecording[]
 
   @@index([organizationId])
   @@index([roleId])
@@ -437,6 +439,9 @@ model Client {
   proposals         Proposal[]
   activities        CrmActivity[]
   recurringInvoices RecurringInvoice[]
+  meetings          Meeting[]
+  expenses          Expense[]
+  vendorBills       VendorBill[]
 
   @@index([organizationId, status])
   @@index([organizationId, name])
@@ -491,6 +496,7 @@ model Lead {
   projects     Project[]     @relation("ProjectDeal")
   proposals    Proposal[]    @relation("ProposalDeal")
   activities   CrmActivity[]
+  meetings     Meeting[]
 
   @@index([organizationId, stage])
   @@index([ownerId])
@@ -569,6 +575,8 @@ model Project {
   tasks             Task[]
   invoices          Invoice[]
   recurringInvoices RecurringInvoice[]
+  expenses          Expense[]
+  vendorBills       VendorBill[]
 
   @@index([organizationId, status])
   @@index([organizationId, department])
@@ -744,14 +752,16 @@ model Invoice {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
-  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  client       Client            @relation(fields: [clientId], references: [id], onDelete: NoAction)
-  project      Project?          @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  proposal     Proposal?         @relation(fields: [proposalId], references: [id], onDelete: SetNull)
-  recurring    RecurringInvoice? @relation(fields: [recurringId], references: [id], onDelete: SetNull)
-  createdBy    User?             @relation("InvoiceCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  payments     InvoicePayment[]
-  creditNotes  CreditNote[]
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client         Client            @relation(fields: [clientId], references: [id], onDelete: NoAction)
+  project        Project?          @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  proposal       Proposal?         @relation(fields: [proposalId], references: [id], onDelete: SetNull)
+  recurring      RecurringInvoice? @relation(fields: [recurringId], references: [id], onDelete: SetNull)
+  createdBy      User?             @relation("InvoiceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  payments       InvoicePayment[]
+  creditNotes    CreditNote[]
+  billedExpenses Expense[]         @relation("BilledExpenses")
+  billedBills    VendorBill[]      @relation("BilledVendorBills")
 
   @@unique([organizationId, number])
   @@index([organizationId, status])
@@ -1233,36 +1243,166 @@ model EventReminderLog {
 // Finance
 // ==================================================================
 
-model Expense {
-  id             String          @id @default(uuid())
-  organizationId String
-  description    String
-  category       ExpenseCategory
-  amount         Decimal         @db.Decimal(14, 2)
-  date           DateTime        @db.Date
-  status         ExpenseStatus   @default(pending)
-  submittedById  String?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+// ==================================================================
+// Finance (see finance.service.js)
+// ==================================================================
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  submittedBy  User?        @relation(fields: [submittedById], references: [id], onDelete: SetNull)
+// Money spent: a company expense (entered by finance, already paid) or a claim (a member paid and
+// asks to be reimbursed). Amounts are before GST; gstAmount is the input GST on the bill.
+// Tagged to a client and/or project, it counts as that project's cost; billable ones can be billed
+// to the client on an invoice (invoiceId is set then).
+model Expense {
+  id             String        @id @default(uuid())
+  organizationId String
+  kind           String        @default("company") // company | claim
+  date           DateTime      @db.Date
+  description    String
+  vendor         String? // who was paid
+  category       String // see FINANCE_CATEGORIES
+  amount         Decimal       @db.Decimal(14, 2) // before GST
+  gstAmount      Decimal       @default(0) @db.Decimal(14, 2)
+  total          Decimal       @db.Decimal(14, 2)
+  paymentMode    PaymentMode?
+  reference      String?
+  clientId       String?
+  projectId      String?
+  billable       Boolean       @default(false)
+  invoiceId      String? // billed to the client on this invoice
+  status         ExpenseStatus @default(pending)
+  submittedById  String?
+  reviewedById   String?
+  reviewedAt     DateTime?
+  reviewNote     String?
+  reimbursedAt   DateTime?
+  notes          String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  submittedBy  User?            @relation("ExpenseSubmitter", fields: [submittedById], references: [id], onDelete: SetNull)
+  reviewedBy   User?            @relation("ExpenseReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  client       Client?          @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  project      Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  invoice      Invoice?         @relation("BilledExpenses", fields: [invoiceId], references: [id], onDelete: SetNull)
+  receipts     ExpenseReceipt[]
 
   @@index([organizationId, date])
+  @@index([organizationId, status])
+  @@index([submittedById])
+  @@index([reviewedById])
+  @@index([clientId])
+  @@index([projectId])
+  @@index([invoiceId])
 }
 
-// "spent" is computed by summing approved expenses in the category.
+model ExpenseReceipt {
+  id          String   @id @default(uuid())
+  expenseId   String
+  name        String
+  contentType String
+  size        Int
+  data        Bytes
+  createdAt   DateTime @default(now())
+
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+
+  @@index([expenseId])
+}
+
+// A monthly spending limit for a category (expenses + vendor bills).
 model Budget {
-  id             String          @id @default(uuid())
+  id             String   @id @default(uuid())
   organizationId String
-  category       ExpenseCategory
-  limit          Decimal         @db.Decimal(14, 2)
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  category       String
+  monthlyLimit   Decimal  @db.Decimal(14, 2)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([organizationId, category])
+}
+
+// A bill from a supplier, freelancer or service provider: what you owe, paid in one or more payments.
+// The vendor is a supplier from Inventory (supplierId) or just a name. Amounts are before GST.
+//   status: open → partially_paid → paid, or cancelled
+model VendorBill {
+  id              String    @id @default(uuid())
+  organizationId  String
+  supplierId      String?
+  vendorName      String
+  billNumber      String? // the vendor's number
+  billDate        DateTime  @db.Date
+  dueDate         DateTime? @db.Date
+  description     String
+  category        String
+  subtotal        Decimal   @db.Decimal(14, 2)
+  gstAmount       Decimal   @default(0) @db.Decimal(14, 2)
+  total           Decimal   @db.Decimal(14, 2)
+  amountPaid      Decimal   @default(0) @db.Decimal(14, 2)
+  tdsAmount       Decimal   @default(0) @db.Decimal(14, 2) // tax you deducted at source (counts as settled)
+  status          String    @default("open")
+  clientId        String?
+  projectId       String?
+  billable        Boolean   @default(false)
+  invoiceId       String?
+  purchaseOrderId String?
+  notes           String?
+  createdById     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  organization  Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  supplier      InventorySupplier?  @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  client        Client?             @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  project       Project?            @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  invoice       Invoice?            @relation("BilledVendorBills", fields: [invoiceId], references: [id], onDelete: SetNull)
+  purchaseOrder PurchaseOrder?      @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  createdBy     User?               @relation("VendorBillCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  payments      VendorBillPayment[]
+  files         VendorBillFile[]
+
+  @@index([organizationId, status])
+  @@index([organizationId, billDate])
+  @@index([supplierId])
+  @@index([clientId])
+  @@index([projectId])
+  @@index([invoiceId])
+  @@index([purchaseOrderId])
+  @@index([createdById])
+}
+
+model VendorBillPayment {
+  id           String      @id @default(uuid())
+  billId       String
+  date         DateTime    @db.Date
+  amount       Decimal     @db.Decimal(14, 2)
+  tds          Decimal     @default(0) @db.Decimal(14, 2)
+  mode         PaymentMode @default(bank_transfer)
+  reference    String?
+  note         String?
+  recordedById String?
+  createdAt    DateTime    @default(now())
+
+  bill       VendorBill @relation(fields: [billId], references: [id], onDelete: Cascade)
+  recordedBy User?      @relation("VendorBillPaymentRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([billId])
+  @@index([recordedById])
+}
+
+model VendorBillFile {
+  id          String   @id @default(uuid())
+  billId      String
+  name        String
+  contentType String
+  size        Int
+  data        Bytes
+  createdAt   DateTime @default(now())
+
+  bill VendorBill @relation(fields: [billId], references: [id], onDelete: Cascade)
+
+  @@index([billId])
 }
 
 // ==================================================================
@@ -1368,6 +1508,7 @@ model InventorySupplier {
   organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   items          InventoryItem[]
   purchaseOrders PurchaseOrder[]
+  vendorBills    VendorBill[]
 
   @@unique([organizationId, name])
 }
@@ -1506,6 +1647,7 @@ model PurchaseOrder {
   lines        PurchaseOrderLine[]
   movements    StockMovement[]
   assets       InventoryAsset[]
+  vendorBills  VendorBill[]
 
   @@unique([organizationId, number])
   @@index([organizationId, status])
@@ -2111,4 +2253,161 @@ model ChatProfile {
   updatedAt   DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ==================================================================
+// Zecro Meet (video meetings)
+// ==================================================================
+// Browser-to-browser video (WebRTC). The backend only relays the connection set-up messages between
+// the people in a meeting (meetRealtime.js). Anyone with the link (/m/<code>) can ask to join; people
+// from outside the organization wait in the lobby until someone from the organization lets them in.
+// Everything about a meeting is kept: who was invited and who joined when, the chat, the transcript
+// (each person's browser transcribes their own microphone), recordings (files on disk, see
+// meetStorage.js) and notes. A meeting with a client is logged as a CRM "meeting" activity.
+
+enum MeetingStatus {
+  scheduled
+  live
+  ended
+  cancelled
+}
+
+model Meeting {
+  id              String        @id @default(uuid())
+  organizationId  String
+  code            String        @unique // "abc-defg-hij", the link /m/<code>
+  title           String
+  description     String? // agenda
+  hostId          String?
+  clientId        String?
+  dealId          String?
+  scheduledStart  DateTime?
+  scheduledEnd    DateTime?
+  timeZone        String        @default("Asia/Kolkata")
+  status          MeetingStatus @default(scheduled)
+  startedAt       DateTime? // first person joined
+  endedAt         DateTime? // last person left, or the host ended it for everyone
+  durationSeconds Int?
+  // Guests (not signed in to this organization) wait until someone lets them in.
+  lobby           Boolean       @default(true)
+  // Live captions are on: every browser transcribes its own microphone and the lines are kept.
+  transcribing    Boolean       @default(false)
+  notes           String?
+  // The host's entry in Scheduling, and the CRM activity this meeting was logged as.
+  eventId         String?
+  crmActivityId   String?
+  createdById     String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  host         User?                   @relation("MeetingHost", fields: [hostId], references: [id], onDelete: SetNull)
+  client       Client?                 @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  deal         Lead?                   @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  invitees     MeetingInvitee[]
+  participants MeetingParticipant[]
+  messages     MeetingMessage[]
+  transcript   MeetingTranscriptLine[]
+  recordings   MeetingRecording[]
+
+  @@index([organizationId, status])
+  @@index([organizationId, scheduledStart])
+  @@index([hostId])
+  @@index([clientId])
+  @@index([dealId])
+}
+
+// Someone invited: a member (userId) or anyone by email (a client's contact).
+model MeetingInvitee {
+  id        String    @id @default(uuid())
+  meetingId String
+  userId    String?
+  email     String
+  name      String?
+  eventId   String? // the member's own entry in Scheduling
+  emailedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([meetingId, email])
+  @@index([userId])
+}
+
+// One visit to a meeting: who, when they joined and left. Rejoining makes a new row.
+model MeetingParticipant {
+  id          String    @id @default(uuid())
+  meetingId   String
+  userId      String? // null for guests
+  name        String
+  email       String?
+  role        String // host | member | guest
+  tokenHash   String // the visit's secret (sha-256), sent with every call from the meeting page
+  media       Json      @default("{}") // { audio, video, screen, hand }
+  requestedAt DateTime  @default(now())
+  admittedAt  DateTime? // null while waiting in the lobby
+  deniedAt    DateTime?
+  joinedAt    DateTime?
+  leftAt      DateTime?
+
+  meeting  Meeting                 @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  user     User?                   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  messages MeetingMessage[]
+  lines    MeetingTranscriptLine[]
+
+  @@index([meetingId])
+  @@index([userId])
+}
+
+model MeetingMessage {
+  id            String   @id @default(uuid())
+  meetingId     String
+  participantId String?
+  name          String
+  body          String
+  createdAt     DateTime @default(now())
+
+  meeting     Meeting             @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  participant MeetingParticipant? @relation(fields: [participantId], references: [id], onDelete: SetNull)
+
+  @@index([meetingId, createdAt])
+  @@index([participantId])
+}
+
+model MeetingTranscriptLine {
+  id            String   @id @default(uuid())
+  meetingId     String
+  participantId String?
+  speaker       String
+  text          String
+  offsetMs      Int // from the start of the meeting
+  createdAt     DateTime @default(now())
+
+  meeting     Meeting             @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  participant MeetingParticipant? @relation(fields: [participantId], references: [id], onDelete: SetNull)
+
+  @@index([meetingId, createdAt])
+  @@index([participantId])
+}
+
+// A recording made in a member's browser and uploaded in pieces while it runs.
+model MeetingRecording {
+  id              String    @id @default(uuid())
+  meetingId       String
+  startedById     String?
+  fileKey         String    @unique // file name under MEETING_STORAGE_DIR
+  contentType     String    @default("video/webm")
+  size            Int       @default(0)
+  chunks          Int       @default(0)
+  durationSeconds Int?
+  status          String    @default("recording") // recording | ready | failed
+  startedAt       DateTime  @default(now())
+  endedAt         DateTime?
+
+  meeting   Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  startedBy User?   @relation(fields: [startedById], references: [id], onDelete: SetNull)
+
+  @@index([meetingId])
+  @@index([startedById])
 }

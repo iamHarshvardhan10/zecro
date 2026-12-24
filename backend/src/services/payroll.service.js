@@ -88,6 +88,18 @@ export const weeklyOffOf = async (organizationId, userId) => {
   return org?.weeklyOff ?? DEFAULT_SETTINGS.weeklyOff
 }
 
+/**
+ * Each member's monthly salary cost from their salary set-up (gross earnings, no loss of pay),
+ * keyed by user id. Finance uses it for project costs in months without a generated slip.
+ */
+export const monthlyGrossByUser = async (organizationId) => {
+  const [settings, salaries] = await Promise.all([
+    loadSettings(organizationId),
+    prisma.employeeSalary.findMany({ where: { organizationId }, select: { userId: true, amounts: true } }),
+  ])
+  return new Map(salaries.map((s) => [s.userId, salarySlip({ components: settings.components, amounts: s.amounts, lop: { days: 0 } }).grossEarnings]))
+}
+
 export const getSettings = async (req) => {
   const settings = await loadSettings(req.orgId)
   // Until one is chosen, suggest the organization's salary-slip template.

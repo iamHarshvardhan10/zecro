@@ -423,6 +423,31 @@ export const dealAccepted = async (organizationId, dealId, userId) => {
   return { clientCreated, clientId: won.client?.id ?? null }
 }
 
+/**
+ * Clients this member can pick for a meeting (Zecro Meet), with their contacts to invite and open
+ * deals, following the same visibility rules as the CRM (only their own without crm.all).
+ */
+export const meetingClients = (req) =>
+  prisma.client.findMany({
+    where: { organizationId: req.orgId, status: { not: 'churned' }, ...clientScope(req) },
+    select: {
+      id: true,
+      name: true,
+      contacts: { select: { id: true, name: true, email: true, designation: true }, orderBy: [{ isPrimary: 'desc' }, { name: 'asc' }] },
+      leads: { where: { stage: { in: OPEN_STAGES }, ...dealScope(req) }, select: { id: true, title: true }, orderBy: { updatedAt: 'desc' } },
+    },
+    orderBy: { name: 'asc' },
+  })
+
+/** Whether this member may link a meeting to the client (and deal). */
+export const canSeeClient = async (req, clientId, dealId) => {
+  if (!req.permissions.has('crm.view')) return false
+  const client = await prisma.client.findFirst({ where: { id: clientId, organizationId: req.orgId, ...clientScope(req) }, select: { id: true } })
+  if (!client) return false
+  if (!dealId) return true
+  return !!(await prisma.lead.findFirst({ where: { id: dealId, organizationId: req.orgId, clientId, ...dealScope(req) }, select: { id: true } }))
+}
+
 /** Adds an activity (or a follow-up, with dueAt) on a client / deal. */
 export const recordActivity = async (organizationId, { type, subject, body, clientId, dealId, dueAt, assigneeId, createdById }) =>
   prisma.crmActivity.create({

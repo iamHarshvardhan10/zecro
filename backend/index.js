@@ -14,6 +14,7 @@ import { startProposalJob } from './src/jobs/proposals.js'
 import { startInvoiceJob } from './src/jobs/invoices.js'
 import { closeRenderer } from './src/services/documentRender.service.js'
 import { closeStreams } from './src/services/connectRealtime.js'
+import { closeAllMeetStreams } from './src/services/meetRealtime.js'
 
 const app = express()
 
@@ -90,7 +91,8 @@ const shutdown = (signal) => {
   stopInventoryAlerts()
   stopProposals()
   stopInvoices()
-  closeStreams() // open Connect streams would keep server.close() waiting
+  closeStreams() // open Connect / Meet streams would keep server.close() waiting
+  closeAllMeetStreams()
   server.close(async () => {
     await Promise.all([prisma.$disconnect(), disconnectRedis(), closeRenderer()])
     process.exit(0)

@@ -175,6 +175,8 @@ const paragraph = (html, { size = 15, color = COLORS.inkMuted } = {}) =>
  * @param link             a URL to show in full under the buttons ("Or paste this link…")
  * @param signature        plain text sign-off
  * @param footer           small print in the footer card
+ * @param brand            white-label: show this name (the organization) instead of the app's, with
+ *                         no link into the app and no mascot, for people outside the organization
  */
 export const layout = ({
   organizationName,
@@ -193,8 +195,9 @@ export const layout = ({
   link,
   signature,
   footer,
+  brand,
 }) => {
-  const app = escapeHtml(env.APP_NAME)
+  const app = escapeHtml(brand ?? env.APP_NAME)
   const page = PAGE_THEMES[PAGE_THEME]
   const actions = [primary && button(primary), secondary && secondaryButton(secondary)].filter(Boolean).join('&nbsp;&nbsp;')
   const bodyHtml = body
@@ -247,7 +250,7 @@ export const layout = ({
           <tr><td style="padding:0 6px 20px;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
               <td style="font-size:20px;font-weight:600;letter-spacing:-0.02em;color:${page.text};">${app}</td>
-              <td align="right">${button({ label: `Open ${env.APP_NAME}`, url: `${env.CLIENT_URL}/dashboard` }, 'sm', page.navInverted)}</td>
+              <td align="right">${brand ? '' : button({ label: `Open ${env.APP_NAME}`, url: `${env.CLIENT_URL}/dashboard` }, 'sm', page.navInverted)}</td>
             </tr></table>
           </td></tr>
 
@@ -256,7 +259,7 @@ export const layout = ({
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
               <tr>
                 <td class="z-side" width="76" valign="top" align="left" style="padding-top:18px;">
-                  ${mascot()}
+                  ${brand ? '' : mascot()}
                   <div style="padding:34px 0 0 18px;">${SHAPES.diamond}</div>
                 </td>
                 <td align="center" valign="top" style="padding:0 8px 24px;">
@@ -286,7 +289,7 @@ export const layout = ({
               <tr><td style="padding:20px 24px;">
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
                   <td valign="top" style="font-size:16px;font-weight:600;letter-spacing:-0.02em;color:${page.text === COLORS.white ? COLORS.white : COLORS.ink};">${app}</td>
-                  <td align="right" valign="top" style="font-size:13px;color:${page.muted};">${escapeHtml(organizationName ?? '')}</td>
+                  <td align="right" valign="top" style="font-size:13px;color:${page.muted};">${brand ? '' : escapeHtml(organizationName ?? '')}</td>
                 </tr></table>
                 ${footer ? `<p style="margin:12px 0 0;font-size:12px;line-height:1.6;color:${page.footerText};">${escapeHtml(footer)}</p>` : ''}
               </td></tr>

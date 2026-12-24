@@ -140,6 +140,22 @@ import type {
   Message,
   MessagePage,
 } from "@/types/connect";
+import type {
+  BillInput,
+  ClientFinance,
+  Expense,
+  ExpenseInput,
+  ExpenseStatus,
+  FileRef,
+  FinanceOptions,
+  FinanceOverview,
+  Ledger,
+  MonthRow,
+  PaymentMode as FinancePaymentMode,
+  ProjectFinance,
+  VendorBill,
+} from "@/types/finance";
+import type { MeetingDetail, MeetingInput, MeetingOptions, MeetingSummary } from "@/types/meet";
 import type { Overview } from "@/types/overview";
 import type { ProjectInput, ProjectItem, ProjectList, ProjectMember } from "@/types/projects";
 import type {
@@ -694,9 +710,88 @@ export const api = {
       file,
     ).then((r) => r.file),
   connectFileUrl: (id: string, download = false) => `/api/connect/files/${id}${download ? "?download=1" : ""}`,
+  // Finance
+  financeOptions: () => request<FinanceOptions>("GET", "/finance/options"),
+  financeOverview: (from?: string, to?: string) => request<FinanceOverview>("GET", `/finance/overview?${qs({ from, to })}`),
+  financeLedger: (from?: string, to?: string) => request<Ledger>("GET", `/finance/ledger?${qs({ from, to })}`),
+  financeLedgerCsvUrl: (from?: string, to?: string) => `/api/finance/ledger.csv?${qs({ from, to })}`,
+  financeMonthly: () => request<{ months: MonthRow[] }>("GET", "/finance/monthly").then((r) => r.months),
+  projectFinance: (id: string) => request<ProjectFinance>("GET", `/finance/projects/${id}`),
+  clientFinance: (id: string) => request<ClientFinance>("GET", `/finance/clients/${id}`),
+  setProjectBudget: (id: string, budget: number) => request<{ budget: number }>("PUT", `/finance/projects/${id}/budget`, { budget }),
+  expenses: (q: { mine?: boolean; status?: ExpenseStatus; kind?: "company" | "claim"; clientId?: string; projectId?: string; category?: string; from?: string; to?: string; q?: string } = {}) =>
+    request<{ expenses: Expense[] }>("GET", `/finance/expenses?${qs(q)}`).then((r) => r.expenses),
+  expensesCsvUrl: (q: Record<string, string | undefined> = {}) => `/api/finance/expenses.csv?${qs(q)}`,
+  createExpense: (data: ExpenseInput) => request<{ expense: Expense }>("POST", "/finance/expenses", data).then((r) => r.expense),
+  updateExpense: (id: string, data: Partial<ExpenseInput>) => request<{ expense: Expense }>("PATCH", `/finance/expenses/${id}`, data).then((r) => r.expense),
+  deleteExpense: (id: string) => request<void>("DELETE", `/finance/expenses/${id}`),
+  reviewExpense: (id: string, decision: "approved" | "rejected", note?: string | null) =>
+    request<{ expense: Expense }>("POST", `/finance/expenses/${id}/review`, { decision, note }).then((r) => r.expense),
+  reimburseExpense: (id: string, paymentMode?: FinancePaymentMode | null, reference?: string | null) =>
+    request<{ expense: Expense }>("POST", `/finance/expenses/${id}/reimburse`, { paymentMode, reference }).then((r) => r.expense),
+  uploadReceipt: (expenseId: string, file: File) =>
+    uploadRaw<{ receipt: FileRef }>(`/finance/expenses/${expenseId}/receipts?${new URLSearchParams({ name: file.name })}`, file).then((r) => r.receipt),
+  receiptUrl: (id: string) => `/api/finance/receipts/${id}`,
+  deleteReceipt: (id: string) => request<void>("DELETE", `/finance/receipts/${id}`),
+  bills: (q: { status?: string; clientId?: string; projectId?: string; supplierId?: string; q?: string } = {}) =>
+    request<{ bills: VendorBill[] }>("GET", `/finance/bills?${qs(q)}`).then((r) => r.bills),
+  billsCsvUrl: (q: Record<string, string | undefined> = {}) => `/api/finance/bills.csv?${qs(q)}`,
+  bill: (id: string) => request<{ bill: VendorBill }>("GET", `/finance/bills/${id}`).then((r) => r.bill),
+  createBill: (data: BillInput) => request<{ bill: VendorBill }>("POST", "/finance/bills", data).then((r) => r.bill),
+  updateBill: (id: string, data: Partial<BillInput>) => request<{ bill: VendorBill }>("PATCH", `/finance/bills/${id}`, data).then((r) => r.bill),
+  cancelBill: (id: string) => request<{ bill: VendorBill }>("POST", `/finance/bills/${id}/cancel`).then((r) => r.bill),
+  deleteBill: (id: string) => request<void>("DELETE", `/finance/bills/${id}`),
+  addBillPayment: (id: string, data: { date: string; amount: number; tds?: number; mode: FinancePaymentMode; reference?: string | null; note?: string | null }) =>
+    request<{ bill: VendorBill }>("POST", `/finance/bills/${id}/payments`, data).then((r) => r.bill),
+  deleteBillPayment: (paymentId: string) => request<{ bill: VendorBill }>("DELETE", `/finance/bill-payments/${paymentId}`).then((r) => r.bill),
+  uploadBillFile: (billId: string, file: File) =>
+    uploadRaw<{ file: FileRef }>(`/finance/bills/${billId}/files?${new URLSearchParams({ name: file.name })}`, file).then((r) => r.file),
+  billFileUrl: (id: string) => `/api/finance/bill-files/${id}`,
+  deleteBillFile: (id: string) => request<void>("DELETE", `/finance/bill-files/${id}`),
+  budgets: () => request<{ budgets: { key: string; label: string; monthlyLimit: number | null }[] }>("GET", "/finance/budgets").then((r) => r.budgets),
+  setBudgets: (budgets: { category: string; monthlyLimit: number | null }[]) =>
+    request<{ budgets: { key: string; label: string; monthlyLimit: number | null }[] }>("PUT", "/finance/budgets", { budgets }).then((r) => r.budgets),
+  billToClient: (data: { expenseIds: string[]; billIds: string[]; markupPct: number; gstRate: number }) =>
+    request<{ invoice: { id: string } }>("POST", "/finance/bill-to-client", data).then((r) => r.invoice),
+
+  // Zecro Meet (team side). The room itself talks to /api/public/meet (components/meet/roomApi.ts).
+  meetings: (q: { filter?: "upcoming" | "past" | "recorded" | "all"; clientId?: string; q?: string } = {}) =>
+    request<{ meetings: MeetingSummary[] }>(
+      "GET",
+      `/meetings?${new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][])}`,
+    ).then((r) => r.meetings),
+  meetingOptions: () => request<MeetingOptions>("GET", "/meetings/options"),
+  meeting: (id: string) => request<{ meeting: MeetingDetail }>("GET", `/meetings/${id}`).then((r) => r.meeting),
+  createMeeting: (data: MeetingInput) => request<{ meeting: MeetingDetail; emailed: number }>("POST", "/meetings", data),
+  updateMeeting: (id: string, data: Partial<MeetingInput> & { notifyInvitees?: boolean }) =>
+    request<{ meeting: MeetingDetail; emailed: number }>("PATCH", `/meetings/${id}`, data),
+  addMeetingInvitees: (id: string, data: { memberIds?: string[]; guests?: { email: string; name?: string | null }[]; sendInvites?: boolean }) =>
+    request<{ meeting: MeetingDetail; emailed: number }>("POST", `/meetings/${id}/invitees`, data),
+  removeMeetingInvitee: (id: string, inviteeId: string) =>
+    request<{ meeting: MeetingDetail }>("DELETE", `/meetings/${id}/invitees/${inviteeId}`).then((r) => r.meeting),
+  resendMeetingInvites: (id: string) => request<{ emailed: number }>("POST", `/meetings/${id}/resend`),
+  cancelMeeting: (id: string, notify: boolean) =>
+    request<{ meeting: MeetingDetail }>("POST", `/meetings/${id}/cancel`, { notify }).then((r) => r.meeting),
+  deleteMeeting: (id: string) => request<void>("DELETE", `/meetings/${id}`),
+  saveMeetingNotes: (id: string, notes: string) => request<{ notes: string | null }>("PUT", `/meetings/${id}/notes`, { notes }),
+  meetingTranscriptUrl: (id: string) => `/api/meetings/${id}/transcript.txt`,
+  deleteMeetingRecording: (recordingId: string) => request<void>("DELETE", `/meetings/recordings/${recordingId}`),
+  startMeetingRecording: (id: string) => request<{ id: string }>("POST", `/meetings/${id}/recordings`),
+  finishMeetingRecording: (id: string, recordingId: string, durationSeconds: number) =>
+    request<{ status: string }>("POST", `/meetings/${id}/recordings/${recordingId}/finish`, { durationSeconds }),
+
   setConnectStatus: (data: { statusEmoji?: string | null; statusText?: string | null; statusUntil?: string | null; dndUntil?: string | null }) =>
     request<{ status: ConnectStatus }>("PUT", "/connect/me/status", data).then((r) => r.status),
 };
+
+/** Query string from defined, non-empty values. */
+function qs(q: Record<string, string | number | boolean | undefined | null>) {
+  return new URLSearchParams(
+    Object.entries(q)
+      .filter(([, v]) => v !== undefined && v !== null && v !== "")
+      .map(([k, v]) => [k, String(v)]),
+  ).toString();
+}
 
 /** POSTs a file as the raw request body (its type in X-File-Type), for uploads over the JSON size limit. */
 async function uploadRaw<T>(path: string, file: File): Promise<T> {

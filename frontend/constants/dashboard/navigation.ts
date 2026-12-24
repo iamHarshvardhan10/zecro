@@ -17,6 +17,7 @@ import {
   Receipt,
   Settings,
   UsersRound,
+  Video,
   Wallet,
 } from "lucide-react";
 
@@ -29,7 +30,6 @@ export const DASHBOARD_NAV: NavGroup[] = [
     label: "General",
     items: [
       { title: "Overview", href: "/dashboard", icon: LayoutDashboard },
-      { title: "Connect", href: "/dashboard/connect", icon: MessageCircleMore },
       { title: "Reports", href: "/dashboard/reports", icon: BarChart3 },
     ],
   },
@@ -61,6 +61,13 @@ export const DASHBOARD_NAV: NavGroup[] = [
       { title: "Payroll", href: "/dashboard/payroll", icon: Banknote },
       { title: "Inventory", href: "/dashboard/inventory", icon: Boxes },
       { title: "People", href: "/dashboard/hr", icon: UsersRound },
+    ],
+  },
+  {
+    label: "Zecro Plus",
+    items: [
+      { title: "Connect", href: "/dashboard/connect", icon: MessageCircleMore },
+      { title: "Meet", href: "/dashboard/meet", icon: Video },
     ],
   },
   {

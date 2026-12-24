@@ -45,6 +45,20 @@ const env = {
   CLIENT_IP_HEADER: process.env.CLIENT_IP_HEADER?.trim().toLowerCase() || null,
   TRUST_PROXY_HOPS: Math.max(0, Number(process.env.TRUST_PROXY_HOPS) || 0),
 
+  // Zecro Meet. Recordings are saved as files here (kept out of the database; back this folder up).
+  MEETING_STORAGE_DIR: process.env.MEETING_STORAGE_DIR || 'storage/meetings',
+  // STUN / TURN servers for the browsers, as JSON (RTCIceServer[]). The default STUN server works on
+  // most networks; add a TURN relay for strict corporate / mobile networks, e.g.
+  // [{"urls":"stun:stun.l.google.com:19302"},{"urls":"turn:turn.example.com:3478","username":"u","credential":"p"}]
+  MEET_ICE_SERVERS: (() => {
+    try {
+      return process.env.MEET_ICE_SERVERS ? JSON.parse(process.env.MEET_ICE_SERVERS) : null
+    } catch {
+      console.warn('MEET_ICE_SERVERS is not valid JSON; using the default STUN server.')
+      return null
+    }
+  })() ?? [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }],
+
   // Background jobs (schedule reminder emails). Set to "false" on servers that should only serve
   // requests; running it on several servers is safe, each reminder is still sent once.
   ENABLE_JOBS: process.env.ENABLE_JOBS !== 'false',

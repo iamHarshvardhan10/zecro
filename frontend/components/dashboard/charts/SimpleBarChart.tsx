@@ -23,6 +23,8 @@ type SimpleBarChartProps = {
   config: ChartConfig;
   /** Format Y values as currency (default) or plain numbers. */
   valueFormat?: "currency" | "number";
+  /** Custom Y-axis labels (e.g. rupees); overrides valueFormat. */
+  tickFormatter?: (value: number) => string;
   showLegend?: boolean;
   className?: string;
 };
@@ -33,6 +35,7 @@ export function SimpleBarChart({
   categoryKey,
   config,
   valueFormat = "currency",
+  tickFormatter,
   showLegend = false,
   className,
 }: SimpleBarChartProps) {
@@ -47,8 +50,9 @@ export function SimpleBarChart({
           tickLine={false}
           axisLine={false}
           width={56}
-          tickFormatter={(value: number) =>
-            valueFormat === "currency" ? formatCompactCurrency(value) : String(value)
+          tickFormatter={
+            tickFormatter ??
+            ((value: number) => (valueFormat === "currency" ? formatCompactCurrency(value) : String(value)))
           }
         />
         <ChartTooltip cursor={false} content={<ChartTooltipContent />} />

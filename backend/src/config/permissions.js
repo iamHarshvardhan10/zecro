@@ -81,6 +81,12 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    module: 'meetings',
+    label: 'Zecro Meet (video meetings)',
+    // Every member can hold meetings and sees the ones they host or were invited to.
+    permissions: [{ key: 'meetings.all', label: 'See every meeting in the organization, with recordings and transcripts' }],
+  },
+  {
     module: 'connect',
     label: 'Zecro Connect (team chat)',
     // Every member can chat; this is for running the workspace.
@@ -143,6 +149,7 @@ export const DEFAULT_ROLES = [
       'members.view',
       ...crud('crm', 'projects', 'tasks', 'proposals', 'scheduling', 'discussions'),
       'crm.all',
+      'meetings.all',
       'leaves.approve',
       'attendance.view',
       ...DOCUMENT_PERMISSIONS,

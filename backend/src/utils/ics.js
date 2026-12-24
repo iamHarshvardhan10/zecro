@@ -46,7 +46,7 @@ const uidOf = (event) => `${event.id}@${new URL(env.CLIENT_URL).hostname || 'zec
  * @param event   the CalendarEvent row
  * @param method  'PUBLISH' (new or changed) or 'CANCEL'
  */
-export const buildIcs = (event, { method = 'PUBLISH', organizerEmail, attendeeEmail, url } = {}) => {
+export const buildIcs = (event, { method = 'PUBLISH', organizerEmail, attendeeEmail, url, productName = env.APP_NAME } = {}) => {
   const tz = event.timeZone || 'UTC'
   const repeating = event.recurrence && event.recurrence !== 'none'
   const isDeadline = event.type === 'deadline'
@@ -75,7 +75,7 @@ export const buildIcs = (event, { method = 'PUBLISH', organizerEmail, attendeeEm
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    `PRODID:-//${env.APP_NAME}//Scheduling//EN`,
+    `PRODID:-//${productName}//Scheduling//EN`,
     'CALSCALE:GREGORIAN',
     `METHOD:${method}`,
     'BEGIN:VEVENT',

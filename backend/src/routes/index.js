@@ -21,7 +21,9 @@ import crmRoutes from './crm.routes.js'
 import { proposalRoutes, publicProposalRoutes } from './proposal.routes.js'
 import { invoiceRoutes, publicInvoiceRoutes } from './invoice.routes.js'
 import overviewRoutes from './overview.routes.js'
+import financeRoutes from './finance.routes.js'
 import connectRoutes from './connect.routes.js'
+import { meetingRoutes, publicMeetRoutes } from './meet.routes.js'
 
 const router = Router()
 
@@ -31,7 +33,10 @@ router.get('/health', (req, res) => {
 
 router.use('/auth', authRoutes)
 router.use('/overview', overviewRoutes)
+router.use('/finance', financeRoutes)
 router.use('/connect', connectRoutes)
+router.use('/meetings', meetingRoutes)
+router.use('/public/meet', publicMeetRoutes)
 router.use('/plans', planRoutes)
 router.use('/organization', organizationRoutes)
 router.use('/invitations', invitationRoutes)
