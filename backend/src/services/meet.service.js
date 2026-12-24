@@ -9,6 +9,7 @@ import { logActivity } from './activity.service.js'
 import { canSeeClient, meetingClients, recordActivity } from './crm.service.js'
 import { closeVisit, markAdmitted, send, setGoneHandler } from './meetRealtime.js'
 import { appendChunk, recordingFile, removeRecording } from './meetStorage.js'
+import { notify } from './notification.service.js'
 
 // Zecro Meet (see the Meeting model).
 //
@@ -30,6 +31,65 @@ export { MAX_CHUNK }
 const hash = (s) => createHash('sha256').update(s).digest('hex')
 const person = (u) => (u ? { id: u.id, name: u.name } : null)
 export const meetingUrl = (code) => `${env.CLIENT_URL}/m/${code}`
+
+// ---------- Notifications (members only; guests get emails) ----------
+
+/** One key per meeting time and reminder, shared with the reminder job so nobody hears it twice. */
+export const meetingKey = (m, minutes) => `meet:${m.code}:${m.scheduledStart?.toISOString() ?? 'now'}:${minutes}`
+
+const notifyInvited = (req, meeting, invitees) =>
+  notify(req.orgId, invitees.map((i) => i.userId), {
+    kind: 'meeting',
+    title: `Meeting: ${meeting.title}`,
+    body: meeting.scheduledStart && meeting.status !== 'live' ? `${req.user.name} invited you · ${describeMeetingTime(meeting)}` : `${req.user.name} is inviting you to join now`,
+    href: meeting.scheduledStart && meeting.status !== 'live' ? `/dashboard/meet/${meeting.id}` : `/m/${meeting.code}`,
+    tag: `meet:${meeting.code}`,
+    except: req.user.id,
+  })
+
+const memberIdsOf = async (meeting) => [
+  meeting.hostId,
+  ...(await prisma.meetingInvitee.findMany({ where: { meetingId: meeting.id, userId: { not: null } }, select: { userId: true } })).map((i) => i.userId),
+]
+
+const notifyChanged = async (req, meeting, title, body) =>
+  notify(req.orgId, await memberIdsOf(meeting), {
+    kind: 'meeting',
+    title,
+    body,
+    href: `/dashboard/meet/${meeting.id}`,
+    tag: `meet:${meeting.code}`,
+    except: req.user.id,
+  })
+
+/** The first person is in: tell the others. Counts as the "starting now" reminder. */
+const notifyStarted = async (meeting, first) =>
+  notify(meeting.organizationId, await memberIdsOf(meeting), {
+    kind: 'meeting',
+    title: `${meeting.title} has started`,
+    body: `${first.name} is in the meeting · click to join`,
+    href: `/m/${meeting.code}`,
+    tag: `meet:${meeting.code}`,
+    dedupeKey: meetingKey(meeting, 0),
+    except: first.userId,
+    ttl: 10 * 60,
+  })
+
+/** A guest is in the lobby and nobody from the team is in the room to let them in. */
+const notifyWaiting = async (meeting, guest) => {
+  const staff = await prisma.meetingParticipant.count({ where: { meetingId: meeting.id, userId: { not: null }, joinedAt: { not: null }, leftAt: null } })
+  if (staff) return
+  await notify(meeting.organizationId, [meeting.hostId ?? meeting.createdById], {
+    kind: 'meeting',
+    title: `${guest.name} is waiting to join`,
+    body: `${meeting.title} · click to let them in`,
+    href: `/m/${meeting.code}`,
+    tag: `meet:${meeting.code}`,
+    // Anyone with the link can knock, so at most one of these every five minutes.
+    dedupeKey: `knock:${meeting.id}:${Math.floor(Date.now() / 300_000)}`,
+    ttl: 10 * 60,
+  })
+}
 
 // "abc-defg-hij" without look-alike letters.
 const LETTERS = 'abcdefghjkmnpqrstuvwxyz'
@@ -410,6 +470,7 @@ export const create = async (req, input) => {
 
   if (meeting.scheduledStart && input.addToCalendar) await syncCalendar(meeting)
   await syncCrm(meeting.id)
+  notifyInvited(req, meeting, invitees)
   const emailed = input.sendInvites ? await emailInvitees(req, meeting, await prisma.meetingInvitee.findMany({ where: { meetingId: meeting.id } })) : 0
   logActivity({ organizationId: req.orgId, actorId: req.user.id, action: meeting.scheduledStart ? 'scheduled the meeting' : 'started the meeting', target: meeting.title })
   return { meeting: await get(req, meeting.id), emailed }
@@ -435,6 +496,9 @@ export const update = async (req, id, input) => {
   const timeChanged = (before.scheduledStart?.getTime() ?? null) !== (meeting.scheduledStart?.getTime() ?? null) || (before.scheduledEnd?.getTime() ?? null) !== (meeting.scheduledEnd?.getTime() ?? null)
   if (meeting.status === 'scheduled' && (timeChanged || before.title !== meeting.title || before.description !== meeting.description)) await syncCalendar(meeting)
   await syncCrm(id)
+  if (timeChanged && meeting.scheduledStart && meeting.status === 'scheduled') {
+    notifyChanged(req, meeting, `Meeting moved: ${meeting.title}`, `Now ${describeMeetingTime(meeting)}`).catch(() => {})
+  }
   let emailed = 0
   if (input.notifyInvitees && (timeChanged || before.title !== meeting.title)) {
     emailed = await emailInvitees(req, meeting, await prisma.meetingInvitee.findMany({ where: { meetingId: id } }), { updated: true })
@@ -450,6 +514,7 @@ export const addInvitees = async (req, id, input) => {
   if (fresh.length) await prisma.meetingInvitee.createMany({ data: fresh.map((i) => ({ ...i, meetingId: id })), skipDuplicates: true })
   const created = await prisma.meetingInvitee.findMany({ where: { meetingId: id, email: { in: fresh.map((i) => i.email) } } })
   if (meeting.scheduledStart && meeting.status === 'scheduled') await syncCalendar(meeting)
+  if (meeting.status === 'scheduled' || meeting.status === 'live') notifyInvited(req, meeting, created)
   const emailed = input.sendInvites ? await emailInvitees(req, meeting, created) : 0
   return { meeting: await get(req, id), emailed }
 }
@@ -476,6 +541,7 @@ export const cancel = async (req, id, { notify }) => {
   const cancelled = await prisma.meeting.update({ where: { id }, data: { status: 'cancelled' } })
   await syncCalendar(cancelled)
   await syncCrm(id)
+  notifyChanged(req, meeting, `Meeting cancelled: ${meeting.title}`, [`By ${req.user.name}`, describeMeetingTime(meeting)].filter(Boolean).join(' · ')).catch(() => {})
   if (notify) {
     const host = await prisma.user.findUnique({ where: { id: meeting.hostId ?? req.user.id }, select: { name: true, email: true } })
     for (const inv of await prisma.meetingInvitee.findMany({ where: { meetingId: id } })) {
@@ -663,6 +729,7 @@ export const join = async (user, code, { name, email }) => {
     },
   })
   if (!admitted) send(m.id, 'staff', { type: 'knock', participant: { id: participant.id, name: participant.name, email: participant.email, requestedAt: participant.requestedAt } })
+  if (!admitted) notifyWaiting(m, participant).catch(() => {})
   return { participantId: participant.id, token, role, admitted, meetingId: member ? m.id : undefined }
 }
 
@@ -696,6 +763,8 @@ export const enter = async (p) => {
   const m = p.meeting
   if (m.status !== 'live') {
     await prisma.meeting.update({ where: { id: m.id }, data: { status: 'live', startedAt: m.startedAt ?? now, endedAt: null } })
+    // Meetings started on the spot already told their invitees when they were created.
+    if (!m.startedAt && m.scheduledStart) notifyStarted(m, p).catch(() => {})
     // The CRM follow-up becomes a held meeting.
     syncCrm(m.id).catch(() => {})
   }

@@ -12,6 +12,8 @@ import { startEventReminderJob } from './src/jobs/eventReminders.js'
 import { startInventoryAlertJob } from './src/jobs/inventoryAlerts.js'
 import { startProposalJob } from './src/jobs/proposals.js'
 import { startInvoiceJob } from './src/jobs/invoices.js'
+import { startNotificationJob } from './src/jobs/notifications.js'
+import { isPushConfigured } from './src/libs/push.js'
 import { closeRenderer } from './src/services/documentRender.service.js'
 import { closeStreams } from './src/services/connectRealtime.js'
 import { closeAllMeetStreams } from './src/services/meetRealtime.js'
@@ -73,6 +75,10 @@ if (!isMailConfigured) {
   console.warn('SMTP not configured: invitation links will be printed here instead of emailed.')
 }
 
+if (!isPushConfigured) {
+  console.warn('Browser notifications: VAPID keys not set, so nothing pops up when Zecro is closed. Run: npm run push:keys')
+}
+
 const server = app.listen(env.PORT, () => {
   console.log(`Server running on http://localhost:${env.PORT}`)
 })
@@ -83,6 +89,8 @@ const stopReminders = env.ENABLE_JOBS ? startEventReminderJob() : () => {}
 const stopInventoryAlerts = env.ENABLE_JOBS ? startInventoryAlertJob() : () => {}
 const stopProposals = env.ENABLE_JOBS ? startProposalJob() : () => {}
 const stopInvoices = env.ENABLE_JOBS ? startInvoiceJob() : () => {}
+// Meeting, schedule and follow-up notifications every minute, and the morning summary.
+const stopNotifications = env.ENABLE_JOBS ? startNotificationJob() : () => {}
 if (env.ENABLE_JOBS) console.log('Schedule reminder and inventory alert jobs started')
 
 const shutdown = (signal) => {
@@ -91,6 +99,7 @@ const shutdown = (signal) => {
   stopInventoryAlerts()
   stopProposals()
   stopInvoices()
+  stopNotifications()
   closeStreams() // open Connect / Meet streams would keep server.close() waiting
   closeAllMeetStreams()
   server.close(async () => {

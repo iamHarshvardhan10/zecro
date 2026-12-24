@@ -23,6 +23,7 @@ import { invoiceRoutes, publicInvoiceRoutes } from './invoice.routes.js'
 import overviewRoutes from './overview.routes.js'
 import financeRoutes from './finance.routes.js'
 import connectRoutes from './connect.routes.js'
+import notificationRoutes from './notification.routes.js'
 import { meetingRoutes, publicMeetRoutes } from './meet.routes.js'
 
 const router = Router()
@@ -35,6 +36,7 @@ router.use('/auth', authRoutes)
 router.use('/overview', overviewRoutes)
 router.use('/finance', financeRoutes)
 router.use('/connect', connectRoutes)
+router.use('/notifications', notificationRoutes)
 router.use('/meetings', meetingRoutes)
 router.use('/public/meet', publicMeetRoutes)
 router.use('/plans', planRoutes)

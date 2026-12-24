@@ -1,5 +1,7 @@
 /** Zecro Connect, the organization's team chat. Mirrors backend/src/services/connect.service.js. */
 
+import type { AppNotification } from "./notifications";
+
 export type ChannelKind = "public" | "private" | "direct";
 
 export type ConnectStatus = {
@@ -119,6 +121,9 @@ export type ConnectSettings = {
 
 /** Events on the live stream (GET /api/connect/events). */
 export type ConnectEvent =
+  /** A new notification (see NotificationsProvider); popup: it may pop up under the member's settings. */
+  | { type: "notification"; notification: AppNotification; tag: string | null; popup: boolean }
+  | { type: "notifications.read"; id: string | null }
   | { type: "ready" }
   | { type: "message.created"; message: Message }
   | { type: "message.updated"; message: Message }

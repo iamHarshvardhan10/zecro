@@ -2,6 +2,7 @@ import prisma from '../libs/prisma.js'
 import ApiError from '../utils/ApiError.js'
 import { logActivity } from './activity.service.js'
 import { inr, postAppUpdate } from './connectApp.js'
+import { notify } from './notification.service.js'
 
 // CRM: clients (with contacts), the deals pipeline (Lead rows), and activities / follow-ups.
 //
@@ -507,6 +508,15 @@ export const listActivities = async (req, { clientId, dealId, followUps, mine })
   return rows.map(activityOut)
 }
 
+const notifyFollowUp = (req, a) =>
+  notify(req.orgId, [a.assigneeId], {
+    kind: 'task',
+    title: `New follow-up: ${a.subject}`,
+    body: [`From ${req.user.name}`, a.client?.name ?? a.deal?.title].filter(Boolean).join(' · '),
+    href: '/dashboard/crm',
+    except: req.user.id,
+  })
+
 export const createActivity = async (req, data) => {
   if (!data.clientId && !data.dealId) throw new ApiError(400, 'Log it against a client or a deal')
   if (data.clientId) await findClient(req, data.clientId)
@@ -533,6 +543,7 @@ export const createActivity = async (req, data) => {
     },
     include: activityInclude,
   })
+  if (followUp) notifyFollowUp(req, a)
   return activityOut(a)
 }
 
@@ -543,7 +554,7 @@ const findActivity = async (req, id) => {
 }
 
 export const updateActivity = async (req, id, data) => {
-  await findActivity(req, id)
+  const before = await findActivity(req, id)
   const a = await prisma.crmActivity.update({
     where: { id },
     data: {
@@ -555,6 +566,7 @@ export const updateActivity = async (req, id, data) => {
     },
     include: activityInclude,
   })
+  if (data.assigneeId && data.assigneeId !== before.assigneeId && a.dueAt && !a.doneAt) notifyFollowUp(req, a)
   return activityOut(a)
 }
 

@@ -307,71 +307,73 @@ model User {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  organization             Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  role                     Role                 @relation(fields: [roleId], references: [id], onDelete: NoAction)
-  sentInvitations          Invitation[]         @relation("InvitedBy")
+  organization             Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  role                     Role                  @relation(fields: [roleId], references: [id], onDelete: NoAction)
+  sentInvitations          Invitation[]          @relation("InvitedBy")
   employment               EmploymentRecord?
-  ownedClients             Client[]             @relation("ClientOwner")
-  ownedLeads               Lead[]               @relation("LeadOwner")
-  ownedProposals           Proposal[]           @relation("ProposalOwner")
-  projects                 Project[]            @relation("ProjectTeam")
-  ledProjects              Project[]            @relation("ProjectLead")
-  assignedTasks            Task[]               @relation("TaskAssignee")
-  createdTasks             Task[]               @relation("TaskCreator")
-  leaveRequests            LeaveRequest[]       @relation("LeaveRequester")
-  reviewedLeaves           LeaveRequest[]       @relation("LeaveReviewer")
+  ownedClients             Client[]              @relation("ClientOwner")
+  ownedLeads               Lead[]                @relation("LeadOwner")
+  ownedProposals           Proposal[]            @relation("ProposalOwner")
+  projects                 Project[]             @relation("ProjectTeam")
+  ledProjects              Project[]             @relation("ProjectLead")
+  assignedTasks            Task[]                @relation("TaskAssignee")
+  createdTasks             Task[]                @relation("TaskCreator")
+  leaveRequests            LeaveRequest[]        @relation("LeaveRequester")
+  reviewedLeaves           LeaveRequest[]        @relation("LeaveReviewer")
   leaveAllowances          LeaveAllowance[]
-  events                   CalendarEvent[]      @relation("EventAttendees")
-  createdEvents            CalendarEvent[]      @relation("EventCreator")
-  submittedExpenses        Expense[]            @relation("ExpenseSubmitter")
-  reviewedExpenses         Expense[]            @relation("ExpenseReviewer")
-  createdVendorBills       VendorBill[]         @relation("VendorBillCreator")
-  recordedBillPayments     VendorBillPayment[]  @relation("VendorBillPaymentRecorder")
+  events                   CalendarEvent[]       @relation("EventAttendees")
+  createdEvents            CalendarEvent[]       @relation("EventCreator")
+  submittedExpenses        Expense[]             @relation("ExpenseSubmitter")
+  reviewedExpenses         Expense[]             @relation("ExpenseReviewer")
+  createdVendorBills       VendorBill[]          @relation("VendorBillCreator")
+  recordedBillPayments     VendorBillPayment[]   @relation("VendorBillPaymentRecorder")
   activities               Activity[]
   notifications            Notification[]
-  discussionDays           DiscussionDay[]      @relation("DiscussionScribe")
-  discussionPoints         DiscussionPoint[]    @relation("DiscussionPointAuthor")
-  assignedDiscussionPoints DiscussionPoint[]    @relation("DiscussionPointAssignee")
-  profile                  MemberProfile?       @relation("ProfileUser")
-  directReports            MemberProfile[]      @relation("ProfileManager")
+  pushSubscriptions        PushSubscription[]
+  notificationSettings     NotificationSettings?
+  discussionDays           DiscussionDay[]       @relation("DiscussionScribe")
+  discussionPoints         DiscussionPoint[]     @relation("DiscussionPointAuthor")
+  assignedDiscussionPoints DiscussionPoint[]     @relation("DiscussionPointAssignee")
+  profile                  MemberProfile?        @relation("ProfileUser")
+  directReports            MemberProfile[]       @relation("ProfileManager")
   attendance               AttendanceRecord[]
-  addedNetworks            OfficeNetwork[]      @relation("OfficeNetworkAddedBy")
-  createdDocumentTemplates DocumentTemplate[]   @relation("DocumentTemplateCreator")
-  createdDocuments         Document[]           @relation("DocumentCreator")
-  sentDocumentEmails       DocumentEmail[]      @relation("DocumentEmailSender")
+  addedNetworks            OfficeNetwork[]       @relation("OfficeNetworkAddedBy")
+  createdDocumentTemplates DocumentTemplate[]    @relation("DocumentTemplateCreator")
+  createdDocuments         Document[]            @relation("DocumentCreator")
+  sentDocumentEmails       DocumentEmail[]       @relation("DocumentEmailSender")
   salary                   EmployeeSalary?
-  payslips                 Payslip[]            @relation("PayslipEmployee")
-  generatedPayslips        Payslip[]            @relation("PayslipGeneratedBy")
-  stockMovements           StockMovement[]      @relation("StockMovementCreator")
-  purchaseOrders           PurchaseOrder[]      @relation("PurchaseOrderCreator")
-  assignedAssets           InventoryAsset[]     @relation("AssetAssignee")
-  assetEvents              AssetEvent[]         @relation("AssetEventMember")
-  recordedAssetEvents      AssetEvent[]         @relation("AssetEventBy")
-  hrChecklists             HrChecklist[]        @relation("HrChecklistMember")
-  createdHrChecklists      HrChecklist[]        @relation("HrChecklistCreator")
-  hrTasks                  HrChecklistTask[]    @relation("HrTaskAssignee")
-  doneHrTasks              HrChecklistTask[]    @relation("HrTaskDoneBy")
-  employeeFiles            EmployeeFile[]       @relation("EmployeeFileOwner")
-  uploadedEmployeeFiles    EmployeeFile[]       @relation("EmployeeFileUploader")
-  employeeLetters          EmployeeLetter[]     @relation("EmployeeLetterOwner")
-  createdEmployeeLetters   EmployeeLetter[]     @relation("EmployeeLetterCreator")
-  assignedCrmActivities    CrmActivity[]        @relation("CrmActivityAssignee")
-  createdCrmActivities     CrmActivity[]        @relation("CrmActivityCreator")
-  proposalVersions         ProposalVersion[]    @relation("ProposalVersionCreator")
-  proposalSections         ProposalSection[]    @relation("ProposalSectionCreator")
-  createdInvoices          Invoice[]            @relation("InvoiceCreator")
-  recordedPayments         InvoicePayment[]     @relation("InvoicePaymentRecorder")
-  createdCreditNotes       CreditNote[]         @relation("CreditNoteCreator")
-  createdRecurringInvoices RecurringInvoice[]   @relation("RecurringInvoiceCreator")
+  payslips                 Payslip[]             @relation("PayslipEmployee")
+  generatedPayslips        Payslip[]             @relation("PayslipGeneratedBy")
+  stockMovements           StockMovement[]       @relation("StockMovementCreator")
+  purchaseOrders           PurchaseOrder[]       @relation("PurchaseOrderCreator")
+  assignedAssets           InventoryAsset[]      @relation("AssetAssignee")
+  assetEvents              AssetEvent[]          @relation("AssetEventMember")
+  recordedAssetEvents      AssetEvent[]          @relation("AssetEventBy")
+  hrChecklists             HrChecklist[]         @relation("HrChecklistMember")
+  createdHrChecklists      HrChecklist[]         @relation("HrChecklistCreator")
+  hrTasks                  HrChecklistTask[]     @relation("HrTaskAssignee")
+  doneHrTasks              HrChecklistTask[]     @relation("HrTaskDoneBy")
+  employeeFiles            EmployeeFile[]        @relation("EmployeeFileOwner")
+  uploadedEmployeeFiles    EmployeeFile[]        @relation("EmployeeFileUploader")
+  employeeLetters          EmployeeLetter[]      @relation("EmployeeLetterOwner")
+  createdEmployeeLetters   EmployeeLetter[]      @relation("EmployeeLetterCreator")
+  assignedCrmActivities    CrmActivity[]         @relation("CrmActivityAssignee")
+  createdCrmActivities     CrmActivity[]         @relation("CrmActivityCreator")
+  proposalVersions         ProposalVersion[]     @relation("ProposalVersionCreator")
+  proposalSections         ProposalSection[]     @relation("ProposalSectionCreator")
+  createdInvoices          Invoice[]             @relation("InvoiceCreator")
+  recordedPayments         InvoicePayment[]      @relation("InvoicePaymentRecorder")
+  createdCreditNotes       CreditNote[]          @relation("CreditNoteCreator")
+  createdRecurringInvoices RecurringInvoice[]    @relation("RecurringInvoiceCreator")
   chatMemberships          ChatMember[]
-  chatMessages             ChatMessage[]        @relation("ChatMessageAuthor")
-  pinnedChatMessages       ChatMessage[]        @relation("ChatMessagePinnedBy")
+  chatMessages             ChatMessage[]         @relation("ChatMessageAuthor")
+  pinnedChatMessages       ChatMessage[]         @relation("ChatMessagePinnedBy")
   chatReactions            ChatReaction[]
   chatAttachments          ChatAttachment[]
   savedChatMessages        ChatSavedMessage[]
   chatProfile              ChatProfile?
-  createdChatChannels      ChatChannel[]        @relation("ChatChannelCreator")
-  hostedMeetings           Meeting[]            @relation("MeetingHost")
+  createdChatChannels      ChatChannel[]         @relation("ChatChannelCreator")
+  hostedMeetings           Meeting[]             @relation("MeetingHost")
   meetingInvites           MeetingInvitee[]
   meetingParticipations    MeetingParticipant[]
   meetingRecordings        MeetingRecording[]
@@ -2061,19 +2063,53 @@ model Activity {
   @@index([organizationId, createdAt])
 }
 
+// What the bell menu lists. Written by notify() (notification.service.js), which also pops it up on
+// the member's devices. Chat messages pop up but are not stored: Connect has its own unread list.
 model Notification {
   id             String   @id @default(uuid())
   organizationId String
   userId         String
+  kind           String   @default("general") // see KINDS in notification.service.js
   title          String
   description    String
+  href           String? // page to open, e.g. "/dashboard/tasks"
+  dedupeKey      String? // set by jobs: the same reminder is never sent to a member twice
   read           Boolean  @default(false)
   createdAt      DateTime @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, dedupeKey])
   @@index([userId, read])
+  @@index([userId, createdAt])
+}
+
+// One browser that turned notifications on (Web Push). The endpoint belongs to the browser, so when
+// someone else signs in there it moves to them.
+model PushSubscription {
+  id        String   @id @default(uuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// A member's choices in Settings → Notifications. No row = everything on.
+model NotificationSettings {
+  id         String   @id @default(uuid())
+  userId     String   @unique
+  mutedKinds String[] @default([]) // kinds that don't pop up (they still show in the bell menu)
+  timeZone   String   @default("Asia/Kolkata") // from the browser; when the morning summary goes out
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 // ==================================================================

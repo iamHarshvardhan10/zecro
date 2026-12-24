@@ -2,6 +2,7 @@ import prisma from '../libs/prisma.js'
 import ApiError from '../utils/ApiError.js'
 import { logActivity } from './activity.service.js'
 import { createDraft, get as getInvoice } from './invoice.service.js'
+import { notify, notifyPermission } from './notification.service.js'
 
 // Finance records: expenses & claims, vendor bills, budgets (reports are in financeReports.service.js).
 //
@@ -201,6 +202,15 @@ export const createExpense = async (req, input) => {
     include: expenseInclude,
   })
   logActivity({ organizationId: req.orgId, actorId: req.user.id, action: kind === 'claim' ? 'claimed an expense:' : 'recorded an expense:', target: `${e.description} (₹${num(e.total)})` })
+  if (kind === 'claim') {
+    notifyPermission(req.orgId, MANAGE, {
+      kind: 'approval',
+      title: `${req.user.name} claimed an expense`,
+      body: `${e.description} · ₹${num(e.total)}`,
+      href: '/dashboard/finance',
+      except: req.user.id,
+    })
+  }
   return expenseOut(req, e)
 }
 
@@ -219,6 +229,15 @@ export const deleteExpense = async (req, id) => {
   await prisma.expense.delete({ where: { id } })
 }
 
+const notifyClaimant = (req, e, outcome, note) =>
+  notify(req.orgId, [e.submittedById], {
+    kind: 'approval',
+    title: `Your expense claim was ${outcome}`,
+    body: [e.description, `₹${num(e.total)}`, note].filter(Boolean).join(' · '),
+    href: '/dashboard/finance',
+    except: req.user.id,
+  })
+
 export const reviewExpense = async (req, id, { decision, note }) => {
   const e = await findExpense(req, id)
   if (e.status !== 'pending') throw new ApiError(409, `This claim is already ${e.status}`)
@@ -229,6 +248,7 @@ export const reviewExpense = async (req, id, { decision, note }) => {
     include: expenseInclude,
   })
   logActivity({ organizationId: req.orgId, actorId: req.user.id, action: `${decision} the claim of ${e.submittedBy?.name ?? 'a member'}:`, target: e.description })
+  notifyClaimant(req, e, decision, note)
   return expenseOut(req, updated)
 }
 
@@ -240,6 +260,7 @@ export const reimburseExpense = async (req, id, { paymentMode, reference }) => {
     data: { status: 'reimbursed', reimbursedAt: new Date(), paymentMode: paymentMode ?? e.paymentMode, reference: reference ?? e.reference },
     include: expenseInclude,
   })
+  notifyClaimant(req, e, 'reimbursed')
   return expenseOut(req, updated)
 }
 

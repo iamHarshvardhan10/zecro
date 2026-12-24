@@ -1,13 +1,9 @@
 "use client";
 
 import {
-  BellRing,
   CalendarDays,
   CreditCard,
-  FileWarning,
-  Mail,
   MessageSquare,
-  PackageX,
   Zap,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
@@ -19,17 +15,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BillingSettings } from "./BillingSettings";
 import { CompanySettings } from "./CompanySettings";
 import { ConnectIntegration } from "./ConnectIntegration";
+import { NotificationSettings } from "./NotificationSettings";
 import { ProfileSettings } from "./ProfileSettings";
 import { RolesSettings } from "./RolesSettings";
 import { TeamSettings } from "./TeamSettings";
 import { ToggleList, type ToggleItem } from "./ToggleList";
-
-const NOTIFICATION_TOGGLES: ToggleItem[] = [
-  { id: "overdue", label: "Overdue invoices", description: "Email me when an invoice becomes overdue", icon: FileWarning, defaultOn: true },
-  { id: "deals", label: "Deal updates", description: "Notify me when a deal changes stage", icon: BellRing, defaultOn: true },
-  { id: "stock", label: "Low stock alerts", description: "Alert when a product drops below its reorder level", icon: PackageX, defaultOn: true },
-  { id: "digest", label: "Weekly digest", description: "A Monday summary of revenue, tasks and pipeline", icon: Mail },
-];
 
 const INTEGRATION_TOGGLES: ToggleItem[] = [
   { id: "gcal", label: "Google Calendar", description: "Two-way sync for meetings and site visits", icon: CalendarDays, defaultOn: true },
@@ -83,9 +73,7 @@ export function SettingsView() {
         <RolesSettings />
       </TabsContent>
       <TabsContent value="notifications">
-        <SectionCard title="Notifications" description="Choose what you hear about">
-          <ToggleList items={NOTIFICATION_TOGGLES} />
-        </SectionCard>
+        <NotificationSettings />
       </TabsContent>
       <TabsContent value="integrations" className="space-y-6">
         {/* Team chat is built in (Zecro Connect) instead of an outside Slack workspace. */}

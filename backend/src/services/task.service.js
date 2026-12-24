@@ -1,6 +1,7 @@
 import prisma from '../libs/prisma.js'
 import ApiError from '../utils/ApiError.js'
 import { logActivity } from './activity.service.js'
+import { notify } from './notification.service.js'
 
 // Daily tasks. Each task is planned for one day (dueDate) and belongs to one employee (assignee).
 //
@@ -128,6 +129,16 @@ export const getDay = async (req, date, { isToday }) => {
   }
 }
 
+// Tells the assignee about a task someone else gave them.
+const notifyAssigned = (req, task) =>
+  notify(req.orgId, [task.assigneeId], {
+    kind: 'task',
+    title: `New task: ${task.title}`,
+    body: `From ${req.user.name} · ${task.priority} priority`,
+    href: '/dashboard/tasks',
+    except: req.user.id,
+  })
+
 // The assignee must be an active member; only managers can assign to someone else.
 const resolveAssignee = async (req, assigneeId) => {
   const id = assigneeId ?? req.user.id
@@ -166,6 +177,7 @@ export const createTask = async (req, input) => {
       action: `assigned a task to ${assignee.name}:`,
       target: task.title,
     })
+    notifyAssigned(req, task)
   }
   return serialize(req, task)
 }
@@ -191,6 +203,7 @@ export const updateTask = async (req, id, input) => {
     data.assigneeId = (await resolveAssignee(req, input.assigneeId)).id
   }
   const updated = await prisma.task.update({ where: { id: task.id }, data, include })
+  if (data.assigneeId) notifyAssigned(req, updated)
   return serialize(req, updated)
 }
 

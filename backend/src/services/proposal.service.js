@@ -9,6 +9,7 @@ import { logActivity } from './activity.service.js'
 import { inr, postAppUpdate } from './connectApp.js'
 import { dealAccepted, dealProposalSent, recordActivity } from './crm.service.js'
 import { renderFile } from './document.service.js'
+import { notify } from './notification.service.js'
 import { amountInWords, money } from './payrollCalc.js'
 
 // Proposals (see the Proposal model). Who can do what:
@@ -629,7 +630,18 @@ const respond = async (p, { outcome, name, email, reason, ip, viaLink, actorId }
 
 // ---------- Owner notifications ----------
 
+const OWNER_TITLES = { viewed: 'Proposal opened', accepted: 'Proposal accepted 🎉', declined: 'Proposal declined', expired: 'Proposal expired' }
+
 const notifyOwner = async (p, event, detail) => {
+  // A "reminder" also creates a CRM follow-up, which has its own notification when due.
+  if (OWNER_TITLES[event]) {
+    notify(p.organizationId, [p.ownerId], {
+      kind: 'business',
+      title: OWNER_TITLES[event],
+      body: [`${p.number} · ${p.title}`, p.client?.name ?? p.deal?.company, detail].filter(Boolean).join(' · '),
+      href: '/dashboard/proposals',
+    })
+  }
   const owner = p.ownerId ? await prisma.user.findUnique({ where: { id: p.ownerId }, select: { email: true, isActive: true } }) : null
   if (!owner?.email || !owner.isActive) return false
   const org = await prisma.organization.findUnique({ where: { id: p.organizationId }, select: { name: true } })

@@ -2,6 +2,7 @@ import prisma from '../libs/prisma.js'
 import { sendMail } from '../mail/mailer.js'
 import { expiryEmail, lowStockEmail } from '../mail/templates/inventory.js'
 import { round3 } from './inventoryStock.js'
+import { notifyPermission } from './notification.service.js'
 
 // Low-stock and expiry emails.
 //
@@ -59,7 +60,14 @@ export const checkLowStock = async (organizationId, itemIds) => {
       }
       low.push({ name: item.name, sku: item.sku, unit: item.unit, onHand, reorderLevel: num(item.reorderLevel), reorderQty: num(item.reorderQty) })
     }
-    if (!low.length || settings?.lowStockEmails === false) return
+    if (!low.length) return
+    notifyPermission(organizationId, 'inventory.manage', {
+      kind: 'business',
+      title: low.length === 1 ? `Low stock: ${low[0].name}` : `${low.length} items are low on stock`,
+      body: low.length === 1 ? `${low[0].onHand} ${low[0].unit} left (reorder at ${low[0].reorderLevel})` : low.map((i) => i.name).join(', '),
+      href: '/dashboard/inventory',
+    })
+    if (settings?.lowStockEmails === false) return
     const to = await alertRecipients(organizationId, settings?.alertEmails ?? [])
     if (to.length) await sendAll(to, lowStockEmail({ organizationName: org.name, items: low }))
   } catch (err) {

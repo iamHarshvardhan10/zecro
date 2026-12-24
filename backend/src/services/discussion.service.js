@@ -4,6 +4,7 @@ import { sendMail } from '../mail/mailer.js'
 import { discussionSummaryEmail } from '../mail/templates/discussionSummary.js'
 import ApiError from '../utils/ApiError.js'
 import { logActivity } from './activity.service.js'
+import { notify } from './notification.service.js'
 
 // Daily discussion points.
 //
@@ -188,6 +189,15 @@ export const setScribe = async (req, date, scribeId) => {
   return serialize(req, date)
 }
 
+const notifyAssigned = (req, assigneeId, content) =>
+  notify(req.orgId, [assigneeId], {
+    kind: 'task',
+    title: `${req.user.name} gave you a discussion point`,
+    body: content,
+    href: '/dashboard/discussions',
+    except: req.user.id,
+  })
+
 export const addPoint = async (req, date, { content, time, assigneeId }) => {
   const { orgId, user } = req
   const ctx = await loadContext(req, date)
@@ -213,6 +223,7 @@ export const addPoint = async (req, date, { content, time, assigneeId }) => {
       position: (_max.position ?? 0) + 1,
     },
   })
+  notifyAssigned(req, assignee, content)
   return serialize(req, date)
 }
 
@@ -232,6 +243,7 @@ export const updatePoint = async (req, id, { content, time, assigneeId }) => {
   const { point, date } = await findPoint(req, id)
   const assignee = await checkAssignee(req.orgId, assigneeId)
   await prisma.discussionPoint.update({ where: { id: point.id }, data: { content, time, assigneeId: assignee } })
+  if (assignee !== point.assigneeId) notifyAssigned(req, assignee, content)
   return serialize(req, date)
 }
 

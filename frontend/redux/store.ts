@@ -5,7 +5,6 @@ import crmSlice from "./slices/crmSlice";
 import financeSlice from "./slices/financeSlice";
 import hrSlice from "./slices/hrSlice";
 import inventorySlice from "./slices/inventorySlice";
-import notificationsSlice from "./slices/notificationsSlice";
 import tasksSlice from "./slices/tasksSlice";
 import uiSlice from "./slices/uiSlice";
 
@@ -17,7 +16,6 @@ const rootReducer = combineSlices(
   financeSlice,
   inventorySlice,
   hrSlice,
-  notificationsSlice,
 );
 
 /**

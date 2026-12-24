@@ -5,6 +5,7 @@ import { describeDates, leaveDecisionEmail, leaveRequestEmail } from '../mail/te
 import ApiError from '../utils/ApiError.js'
 import { logActivity } from './activity.service.js'
 import { postAppUpdate } from './connectApp.js'
+import { notify, notifyPermission } from './notification.service.js'
 import { weeklyOffOf } from './payroll.service.js'
 import { isWorkingDay } from './payrollCalc.js'
 
@@ -227,6 +228,13 @@ export const apply = async (req, input) => {
     include,
   })
 
+  notifyPermission(orgId, APPROVE, {
+    kind: 'approval',
+    title: `${user.name} asked for leave`,
+    body: `${days === 0.5 ? 'Half day' : `${days} day${days === 1 ? '' : 's'}`} · ${describeDates(request)}`,
+    href: '/dashboard/leaves',
+    except: user.id,
+  })
   // Email HR, one message each; replies go straight to the member.
   const recipients = await reviewers(orgId, user.id)
   const email = leaveRequestEmail({
@@ -281,6 +289,13 @@ export const review = async (req, id, { decision, note }) => {
   })
   const balance = await balanceOf(req.orgId, request.userId, year)
 
+  notify(req.orgId, [request.userId], {
+    kind: 'approval',
+    title: `Your leave was ${decision}`,
+    body: [describeDates(request), `by ${req.user.name}`, note].filter(Boolean).join(' · '),
+    href: '/dashboard/leaves',
+    except: req.user.id,
+  })
   await sendMail({
     to: request.user.email,
     ...leaveDecisionEmail({
@@ -316,6 +331,12 @@ export const cancel = async (req, id) => {
   }
   const updated = await prisma.leaveRequest.update({ where: { id: request.id }, data: { status: 'cancelled' }, include })
   if (request.userId !== req.user.id) {
+    notify(req.orgId, [request.userId], {
+      kind: 'approval',
+      title: 'Your leave was cancelled',
+      body: `${describeDates(request)} · by ${req.user.name}`,
+      href: '/dashboard/leaves',
+    })
     await logActivity({
       organizationId: req.orgId,
       actorId: req.user.id,

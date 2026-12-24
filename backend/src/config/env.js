@@ -59,6 +59,14 @@ const env = {
     }
   })() ?? [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }],
 
+  // Browser notifications (Web Push). Create the pair once with: npm run push:keys
+  VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY || null,
+  VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY || null,
+  // Who the push services can contact about this server: "mailto:you@company.com" or an https:// address.
+  VAPID_SUBJECT:
+    process.env.VAPID_SUBJECT ||
+    (process.env.CLIENT_URL?.startsWith('https://') ? process.env.CLIENT_URL : 'mailto:admin@example.com'),
+
   // Background jobs (schedule reminder emails). Set to "false" on servers that should only serve
   // requests; running it on several servers is safe, each reminder is still sent once.
   ENABLE_JOBS: process.env.ENABLE_JOBS !== 'false',

@@ -3,6 +3,7 @@ import ApiError from '../utils/ApiError.js'
 import { logActivity } from './activity.service.js'
 import { invalidate, keys } from './cache.service.js'
 import * as members from './member.service.js'
+import { notify } from './notification.service.js'
 import { updateTeamMember } from './team.service.js'
 
 // People (HR): one employee record put together from the Team profile (MemberProfile), the payroll
@@ -431,6 +432,14 @@ export const startChecklist = async (req, id, kind, { quiet } = {}) => {
         })),
       },
     },
+  })
+  // One notification each, however many items they got.
+  notify(req.orgId, tasks.map((t) => assigneeFor(t.owner)), {
+    kind: 'task',
+    title: `You have ${kind} checklist items`,
+    body: `For ${user.name}`,
+    href: '/dashboard',
+    except: req.user.id,
   })
   if (!quiet) logActivity({ organizationId: req.orgId, actorId: req.user.id, action: `started ${kind} for`, target: user.name })
   return checklist

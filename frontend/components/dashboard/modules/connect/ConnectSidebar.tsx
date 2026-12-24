@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from "@/lib/utils";
 import type { Channel } from "@/types/connect";
 
+import { useNotifications } from "../notifications/NotificationsProvider";
 import { useConnect } from "./ConnectProvider";
 import { channelLabel, dmPartner } from "./connectFormat";
 import { CountBadge, PresenceAvatar, PresenceDot } from "./connectUi";
@@ -49,7 +50,8 @@ function Section({ title, children, action }: { title: string; children: ReactNo
 
 export function ConnectSidebar({ onCreate }: { onCreate: { open: boolean; set: (open: boolean) => void } }) {
   const ws = useWorkspace();
-  const { connected, notificationPermission, requestNotifications } = useConnect();
+  const { connected } = useConnect();
+  const { device, enable } = useNotifications();
   const [search, setSearch] = useState("");
   const [newMessage, setNewMessage] = useState(false);
   const [status, setStatus] = useState(false);
@@ -149,9 +151,9 @@ export function ConnectSidebar({ onCreate }: { onCreate: { open: boolean; set: (
         <NavItem icon={<Bookmark />} label="Saved" active={view.type === "saved"} onClick={() => ws.go({ type: "saved" })} />
         <NavItem icon={<Hash />} label="Browse channels" active={view.type === "browse"} onClick={() => ws.go({ type: "browse" })} />
 
-        {notificationPermission === "default" && (
-          <button type="button" onClick={requestNotifications} className="mt-2 flex w-full items-start gap-2 rounded-lg bg-brand-purple-soft px-2.5 py-2 text-left text-xs text-[#7a3fc4]">
-            <BellRing className="mt-0.5 size-3.5 shrink-0" /> Turn on desktop notifications for mentions and direct messages
+        {device === "off" && (
+          <button type="button" onClick={() => enable().catch(() => {})} className="mt-2 flex w-full items-start gap-2 rounded-lg bg-brand-purple-soft px-2.5 py-2 text-left text-xs text-[#7a3fc4]">
+            <BellRing className="mt-0.5 size-3.5 shrink-0" /> Turn on notifications for new messages
           </button>
         )}
 

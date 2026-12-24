@@ -3,6 +3,7 @@ import ApiError from '../utils/ApiError.js'
 import { fillFields } from '../utils/documentHtml.js'
 import { logActivity } from './activity.service.js'
 import { checklistOut, findUser, isoDate, loadSettings, orgToday, startChecklist, taskInclude, toDbDate } from './hr.service.js'
+import { notify } from './notification.service.js'
 import { getSettings as payrollSettings } from './payroll.service.js'
 import { amountInWords, money, salarySlip } from './payrollCalc.js'
 
@@ -65,6 +66,15 @@ const checkAssignee = async (organizationId, assigneeId) => {
   if (!u) throw new ApiError(400, 'Choose an active member')
 }
 
+const notifyAssigned = (req, assigneeId, title) =>
+  notify(req.orgId, [assigneeId], {
+    kind: 'task',
+    title: `Checklist item for you: ${title}`,
+    body: `From ${req.user.name}`,
+    href: '/dashboard',
+    except: req.user.id,
+  })
+
 export const updateTask = async (req, taskId, data) => {
   const task = await findTask(req.orgId, taskId)
   await checkAssignee(req.orgId, data.assigneeId)
@@ -78,6 +88,7 @@ export const updateTask = async (req, taskId, data) => {
       ...(data.done !== undefined ? (data.done ? { doneAt: task.doneAt ?? new Date(), doneById: task.doneById ?? req.user.id } : { doneAt: null, doneById: null }) : {}),
     },
   })
+  if (data.assigneeId && data.assigneeId !== task.assigneeId) notifyAssigned(req, data.assigneeId, data.title ?? task.title)
   if (data.done !== undefined) await syncCompletion(task.checklistId)
   return reload(req, task.checklistId)
 }
@@ -95,6 +106,7 @@ export const addTask = async (req, checklistId, data) => {
       position: c.tasks.length,
     },
   })
+  if (data.assigneeId) notifyAssigned(req, data.assigneeId, data.title)
   await syncCompletion(checklistId)
   return reload(req, checklistId)
 }

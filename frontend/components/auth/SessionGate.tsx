@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
+import { unsubscribeDevice } from "@/lib/push";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { selectSession, sessionLoaded, signedOut } from "@/redux/slices/authSlice";
 
@@ -32,6 +33,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
         if (err instanceof ApiError && err.status === 401) {
           // Clear the stale cookie so the proxy doesn't send us straight back here.
           await api.logout().catch(() => {});
+          unsubscribeDevice().catch(() => {}); // no notifications here until someone signs in again
           dispatch(signedOut());
           // Read the URL here rather than with usePathname(): that hook would stop dynamic dashboard
           // routes (e.g. /dashboard/documents/[id]) from prerendering their shell.

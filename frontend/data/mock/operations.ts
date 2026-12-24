@@ -2,7 +2,6 @@ import type {
   Activity,
   Employee,
   LeaveRequest,
-  Notification,
   Product,
   ReportDefinition,
 } from "@/types/dashboard";
@@ -45,13 +44,6 @@ export const RECENT_ACTIVITY: Activity[] = [
   { id: "a4", actor: "Acme Studio", action: "paid invoice", target: "INV-2041", time: "3h ago" },
   { id: "a5", actor: "Ethan Hughes", action: "submitted expense", target: "MacBook Pro", time: "Yesterday" },
   { id: "a6", actor: "Ava Wright", action: "viewed proposal", target: "Mobile app MVP", time: "Yesterday" },
-];
-
-export const NOTIFICATIONS: Notification[] = [
-  { id: "n1", title: "Invoice overdue", description: "INV-2043 for NextWave is 13 days overdue.", time: "5m ago", read: false },
-  { id: "n2", title: "Low stock", description: "Label stickers (1000) are out of stock.", time: "1h ago", read: false },
-  { id: "n3", title: "Leave request", description: "Isla Green requested 2 days of sick leave.", time: "2h ago", read: false },
-  { id: "n4", title: "Proposal viewed", description: "Pulse Health opened “Mobile app MVP”.", time: "Yesterday", read: true },
 ];
 
 export const REPORTS: ReportDefinition[] = [

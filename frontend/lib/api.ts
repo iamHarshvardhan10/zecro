@@ -156,6 +156,7 @@ import type {
   VendorBill,
 } from "@/types/finance";
 import type { MeetingDetail, MeetingInput, MeetingOptions, MeetingSummary } from "@/types/meet";
+import type { AppNotification, NotificationSettings } from "@/types/notifications";
 import type { Overview } from "@/types/overview";
 import type { ProjectInput, ProjectItem, ProjectList, ProjectMember } from "@/types/projects";
 import type {
@@ -653,6 +654,18 @@ export const api = {
   publicInvoice: (token: string, preview = false) =>
     request<PublicInvoice>("GET", `/public/invoices/${encodeURIComponent(token)}${preview ? "?preview=1" : ""}`),
   publicInvoicePdfUrl: (token: string) => `/api/public/invoices/${encodeURIComponent(token)}/pdf`,
+
+  // Notifications: the bell menu, settings, and this browser's push subscription (lib/push.ts)
+  notifications: () => request<{ notifications: AppNotification[]; unread: number }>("GET", "/notifications"),
+  markNotificationsRead: (id?: string) => request<void>("POST", "/notifications/read", { id }),
+  notificationSettings: () =>
+    request<{ settings: NotificationSettings }>("GET", "/notifications/settings").then((r) => r.settings),
+  updateNotificationSettings: (data: Partial<Pick<NotificationSettings, "mutedKinds"> & { timeZone: string }>) =>
+    request<{ settings: NotificationSettings }>("PUT", "/notifications/settings", data).then((r) => r.settings),
+  subscribePush: (data: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+    request<void>("POST", "/notifications/subscriptions", data),
+  unsubscribePush: (endpoint: string) => request<void>("DELETE", "/notifications/subscriptions", { endpoint }),
+  testNotification: () => request<{ sent: number }>("POST", "/notifications/test"),
 
   // Zecro Connect (team chat). Live updates come from EventSource("/api/connect/events").
   connectBootstrap: () => request<ConnectBootstrap>("GET", "/connect/bootstrap"),

@@ -14,7 +14,7 @@ export type ToggleItem = {
   defaultOn?: boolean;
 };
 
-/** List of labelled on/off switches. Used for notifications and integrations. */
+/** List of labelled on/off switches. Used for integrations. */
 export function ToggleList({ items }: { items: ToggleItem[] }) {
   const [enabled, setEnabled] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(items.map((item) => [item.id, item.defaultOn ?? false])),

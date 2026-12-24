@@ -245,7 +245,7 @@ export type LeaveRequest = {
 };
 
 /* ------------------------------------------------------------------ */
-/* Activity & notifications                                            */
+/* Activity                                                            */
 /* ------------------------------------------------------------------ */
 
 export type Activity = {
@@ -254,14 +254,6 @@ export type Activity = {
   action: string;
   target: string;
   time: string;
-};
-
-export type Notification = {
-  id: ID;
-  title: string;
-  description: string;
-  time: string;
-  read: boolean;
 };
 
 /* ------------------------------------------------------------------ */

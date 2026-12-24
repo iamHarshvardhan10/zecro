@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useSession } from "@/hooks/useSession";
 import { api } from "@/lib/api";
+import { unsubscribeDevice } from "@/lib/push";
 import { useAppDispatch } from "@/redux/hooks";
 import { signedOut } from "@/redux/slices/authSlice";
 
@@ -24,6 +25,8 @@ export function UserMenu() {
   const { user, organization } = useSession();
 
   const logOut = async () => {
+    // Your notifications shouldn't keep arriving on a browser you signed out of.
+    await unsubscribeDevice().catch(() => {});
     await api.logout().catch(() => {});
     router.replace("/login");
     dispatch(signedOut());

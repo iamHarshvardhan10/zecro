@@ -1,6 +1,7 @@
 import prisma from '../libs/prisma.js'
 import ApiError from '../utils/ApiError.js'
 import { onlineUsers, publish } from './connectRealtime.js'
+import { notify } from './notification.service.js'
 
 // Zecro Connect: the organization's own team chat (see the Chat* models).
 //
@@ -638,6 +639,42 @@ export const getThread = async (req, messageId) => {
   return { parent: withSaved(parent), replies: replies.map((r) => withSaved(r)) }
 }
 
+/** The message without markup, with names instead of mention tokens. */
+const previewText = (text, members) => {
+  const names = new Map(members.map((m) => [m.userId, m.user.name]))
+  return text
+    .replace(/<@([0-9a-f-]{36})>/g, (_, id) => `@${names.get(id) ?? 'someone'}`)
+    .replace(/<!(channel|here)>/g, '@$1')
+    .replace(/[*~`]/g, '')
+    .replace(/\s+/g, ' ')
+}
+
+/**
+ * Pops the message up for the others in the channel (muted: never). Direct messages, mentions and
+ * replies in your threads are one kind, everything else in a channel another, so members can switch
+ * the second off. A thread reply only concerns the people in the thread and those it mentions.
+ */
+const notifyMessage = (req, channel, message, parent, fileCount) => {
+  const followers = new Set(parent ? [parent.userId, ...parent.replyUserIds] : [])
+  const direct = []
+  const others = []
+  for (const m of channel.members) {
+    if (m.muted || m.userId === req.user.id) continue
+    if (channel.kind === 'direct' || message.mentionsAll || message.mentions.includes(m.userId) || followers.has(m.userId)) direct.push(m.userId)
+    else if (!parent || message.alsoInChannel) others.push(m.userId)
+  }
+  const where = channel.kind === 'direct' ? (channel.members.length > 2 ? ' (group)' : '') : ` in #${channel.name}`
+  const content = {
+    title: `${req.user.name}${where}`,
+    body: previewText(message.body, channel.members) || (fileCount === 1 ? 'Sent a file' : `Sent ${fileCount} files`),
+    href: `/dashboard/connect?c=${channel.id}${parent ? `&t=${parent.id}` : ''}&m=${message.id}`,
+    tag: `chat:${channel.id}`,
+    store: false, // Connect keeps its own unread list
+  }
+  notify(req.orgId, direct, { ...content, kind: 'direct' })
+  notify(req.orgId, others, { ...content, kind: 'channel' })
+}
+
 export const postMessage = async (req, channelId, { body = '', parentId, alsoInChannel, attachmentIds = [] }) => {
   await assertEnabled(req)
   const { channel, me } = await loadChannel(req, channelId)
@@ -681,6 +718,7 @@ export const postMessage = async (req, channelId, { body = '', parentId, alsoInC
 
   await broadcastMessage('message.created', message.id, channelId)
   if (parent) await broadcastMessage('message.updated', parent.id, channelId)
+  notifyMessage(req, channel, message, parent, files.length)
   const full = await prisma.chatMessage.findUnique({ where: { id: message.id }, include: messageInclude(req.user.id) })
   return withSaved(full)
 }
