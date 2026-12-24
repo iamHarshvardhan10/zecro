@@ -255,16 +255,3 @@ export type Activity = {
   target: string;
   time: string;
 };
-
-/* ------------------------------------------------------------------ */
-/* Reports                                                             */
-/* ------------------------------------------------------------------ */
-
-export type ReportDefinition = {
-  id: ID;
-  name: string;
-  description: string;
-  category: "Sales" | "Finance" | "Operations" | "People";
-  /** Which dataset the CSV export uses. */
-  dataset: "invoices" | "expenses" | "clients" | "employees" | "products";
-};

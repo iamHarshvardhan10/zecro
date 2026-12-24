@@ -36,8 +36,8 @@ export const period = ({ from, to } = {}) => {
 }
 
 /** Months (YYYY-MM) from `from` to `to`, not past this month, the last MAX_SALARY_MONTHS at most. */
-const monthsBetween = (from, to) => {
-  const last = [to, todayIso()].sort()[0].slice(0, 7)
+export const monthsBetween = (from, to, today = todayIso()) => {
+  const last = [to, today].sort()[0].slice(0, 7)
   const out = []
   let [y, m] = from.slice(0, 7).split('-').map(Number)
   while (`${y}-${String(m).padStart(2, '0')}` <= last) {
@@ -123,7 +123,7 @@ export const salaryAllocation = async (organizationId, from, to) => {
 
 // ---------- Loading a period ----------
 
-const invoiceValue = (i) => {
+export const invoiceValue = (i) => {
   const total = num(i.total)
   const kept = total > 0 ? Math.max(0, 1 - num(i.creditedTotal) / total) : 0
   return {
@@ -189,6 +189,23 @@ const lifetimeProjectCosts = async (organizationId) => {
   for (const b of bills) add(b.projectId, num(b._sum.subtotal))
   for (const s of salaries) add(s.projectId, s.amount)
   return costs
+}
+
+/** The whole company's totals for a period, as in the ledger but without the client split. */
+export const periodTotals = async (organizationId, from, to) => {
+  const data = await loadPeriod(organizationId, from, to)
+  const t = bucket()
+  for (const i of data.invoices) {
+    const v = invoiceValue(i)
+    t.invoiced += v.invoiced
+    t.revenue += v.revenue
+    t.outstanding += v.balance
+  }
+  for (const p of data.payments) t.received += num(p.amount) + num(p.tds)
+  for (const e of data.expenses) t.expenses += num(e.amount)
+  for (const b of data.bills) t.bills += num(b.subtotal)
+  for (const x of data.salaries) t.salaries += x.amount
+  return finish(t)
 }
 
 // ---------- Client → project ledger ----------
@@ -420,8 +437,11 @@ const lastMonths = (n) => {
 }
 
 /** Month-by-month profit and loss, cash flow and GST for the last `n` months. */
-export const monthly = async (organizationId, n = 12) => {
-  const months = lastMonths(n)
+export const monthly = (organizationId, n = 12) => monthlyRows(organizationId, lastMonths(n))
+
+/** The same, for these months (YYYY-MM, consecutive, oldest first). */
+export const monthlyRows = async (organizationId, months) => {
+  if (!months.length) return []
   const from = `${months[0]}-01`
   const to = isoDate(monthEnd(months[months.length - 1]))
   const range = { gte: toDbDate(from), lte: toDbDate(to) }

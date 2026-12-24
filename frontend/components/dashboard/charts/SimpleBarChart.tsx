@@ -25,6 +25,10 @@ type SimpleBarChartProps = {
   valueFormat?: "currency" | "number";
   /** Custom Y-axis labels (e.g. rupees); overrides valueFormat. */
   tickFormatter?: (value: number) => string;
+  /** Values in the tooltip; plain numbers without it. */
+  tooltipFormatter?: (value: number) => string;
+  /** Counts: no fractions on the Y axis. */
+  wholeNumbers?: boolean;
   showLegend?: boolean;
   className?: string;
 };
@@ -36,6 +40,8 @@ export function SimpleBarChart({
   config,
   valueFormat = "currency",
   tickFormatter,
+  tooltipFormatter,
+  wholeNumbers = false,
   showLegend = false,
   className,
 }: SimpleBarChartProps) {
@@ -50,16 +56,32 @@ export function SimpleBarChart({
           tickLine={false}
           axisLine={false}
           width={56}
+          allowDecimals={!wholeNumbers}
           tickFormatter={
             tickFormatter ??
             ((value: number) => (valueFormat === "currency" ? formatCompactCurrency(value) : String(value)))
           }
         />
-        <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
+        <ChartTooltip cursor={false} content={
+            <ChartTooltipContent
+              formatter={
+                tooltipFormatter &&
+                ((value, name) => (
+                  <>
+                    <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: `var(--color-${name})` }} />
+                    <span className="text-muted-foreground">{config[String(name)]?.label ?? name}</span>
+                    <span className="ml-auto pl-2 font-medium text-foreground tabular-nums">{tooltipFormatter(Number(value))}</span>
+                  </>
+                ))
+              }
+            />
+          }
+        />
         {seriesKeys.map((key) => (
           <Bar key={key} dataKey={key} fill={`var(--color-${key})`} radius={[6, 6, 0, 0]} maxBarSize={36} />
         ))}
-        {showLegend && <ChartLegend content={<ChartLegendContent />} />}
+        {/* In the order of the bars, not alphabetical */}
+        {showLegend && <ChartLegend itemSorter={null} content={<ChartLegendContent />} />}
       </BarChart>
     </ChartContainer>
   );

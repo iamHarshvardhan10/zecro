@@ -1,21 +1,15 @@
 import { combineSlices, configureStore } from "@reduxjs/toolkit";
 
 import authSlice from "./slices/authSlice";
-import crmSlice from "./slices/crmSlice";
 import financeSlice from "./slices/financeSlice";
-import hrSlice from "./slices/hrSlice";
-import inventorySlice from "./slices/inventorySlice";
 import tasksSlice from "./slices/tasksSlice";
 import uiSlice from "./slices/uiSlice";
 
 const rootReducer = combineSlices(
   uiSlice,
   authSlice,
-  crmSlice,
   tasksSlice,
   financeSlice,
-  inventorySlice,
-  hrSlice,
 );
 
 /**

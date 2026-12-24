@@ -139,7 +139,7 @@ const expenseOut = (req, e) => ({
   canEdit: !e.invoiceId && (can(req, MANAGE) || (e.submittedById === req.user.id && e.status === 'pending')),
 })
 
-export const listExpenses = async (req, q) => {
+export const listExpenses = async (req, q, take = 500) => {
   const mine = !can(req, VIEW) || q.mine
   const rows = await prisma.expense.findMany({
     where: {
@@ -155,7 +155,7 @@ export const listExpenses = async (req, q) => {
     },
     include: expenseInclude,
     orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
-    take: 500,
+    take,
   })
   return rows.map((e) => expenseOut(req, e))
 }
@@ -343,7 +343,7 @@ const billOut = (b) => ({
   files: b.files,
 })
 
-export const listBills = async (req, q) => {
+export const listBills = async (req, q, take = 500) => {
   const rows = await prisma.vendorBill.findMany({
     where: {
       organizationId: req.orgId,
@@ -351,11 +351,12 @@ export const listBills = async (req, q) => {
       ...(q.clientId ? { clientId: q.clientId } : {}),
       ...(q.projectId ? { projectId: q.projectId } : {}),
       ...(q.supplierId ? { supplierId: q.supplierId } : {}),
+      ...(q.from || q.to ? { billDate: { ...(q.from ? { gte: toDbDate(q.from) } : {}), ...(q.to ? { lte: toDbDate(q.to) } : {}) } } : {}),
       ...(q.q ? { OR: [{ vendorName: { contains: q.q, mode: 'insensitive' } }, { description: { contains: q.q, mode: 'insensitive' } }, { billNumber: { contains: q.q, mode: 'insensitive' } }] } : {}),
     },
     include: billInclude,
     orderBy: [{ billDate: 'desc' }, { createdAt: 'desc' }],
-    take: 500,
+    take,
   })
   return rows.map(billOut)
 }
@@ -569,7 +570,9 @@ export const billToClient = async (req, { expenseIds = [], billIds = [], markupP
 
 // ---------- CSV ----------
 
-const csv = (rows) =>
+const CSV_ROWS = 50000 // lists on the page stop at 500; a downloaded file must not
+
+export const csv = (rows) =>
   rows
     .map((r) =>
       r
@@ -586,7 +589,7 @@ const csv = (rows) =>
 const categoryLabel = (k) => FINANCE_CATEGORIES.find((c) => c.key === k)?.label ?? k
 
 export const expensesCsv = async (req, q) => {
-  const rows = await listExpenses(req, q)
+  const rows = await listExpenses(req, q, CSV_ROWS)
   return csv([
     ['Date', 'Type', 'Description', 'Vendor', 'Category', 'Client', 'Project', 'Amount', 'GST', 'Total', 'Status', 'Billable', 'Invoice', 'Submitted by', 'Payment mode', 'Reference'],
     ...rows.map((e) => [e.date, e.kind, e.description, e.vendor, categoryLabel(e.category), e.client?.name, e.project?.name, e.amount, e.gstAmount, e.total, e.status, e.billable ? 'yes' : 'no', e.invoice?.number, e.submittedBy?.name, e.paymentMode, e.reference]),
@@ -594,7 +597,7 @@ export const expensesCsv = async (req, q) => {
 }
 
 export const billsCsv = async (req, q) => {
-  const rows = await listBills(req, q)
+  const rows = await listBills(req, q, CSV_ROWS)
   return csv([
     ['Bill date', 'Due date', 'Vendor', 'Bill no.', 'Description', 'Category', 'Client', 'Project', 'Subtotal', 'GST', 'Total', 'Paid', 'TDS', 'Balance', 'Status'],
     ...rows.map((b) => [b.billDate, b.dueDate, b.vendorName, b.billNumber, b.description, categoryLabel(b.category), b.client?.name, b.project?.name, b.subtotal, b.gstAmount, b.total, b.amountPaid, b.tdsAmount, b.balance, b.status]),

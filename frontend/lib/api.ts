@@ -168,6 +168,7 @@ import type {
   ProposalSettings,
   PublicProposal,
 } from "@/types/proposals";
+import type { ReportMonths, ReportOptions, ReportResult, ReportSection } from "@/types/reports";
 import type { ScheduleEvent, ScheduleEventInput, ScheduleSaveResult, ScheduleUpcoming } from "@/types/schedule";
 import type { DailyTask, TaskDay, TaskInput } from "@/types/tasks";
 import type { MyProfileInput, TeamMember, TeamMemberAdminInput, TeamMemberDetail } from "@/types/team";
@@ -723,6 +724,10 @@ export const api = {
       file,
     ).then((r) => r.file),
   connectFileUrl: (id: string, download = false) => `/api/connect/files/${id}${download ? "?download=1" : ""}`,
+  // Reports
+  reportOptions: () => request<ReportOptions>("GET", "/reports"),
+  report: (section: ReportSection, months: ReportMonths) => request<ReportResult>("GET", `/reports/${section}?${qs(months)}`),
+  reportDownloadUrl: (key: string, months: ReportMonths) => `/api/reports/download/${key}?${qs(months)}`,
   // Finance
   financeOptions: () => request<FinanceOptions>("GET", "/finance/options"),
   financeOverview: (from?: string, to?: string) => request<FinanceOverview>("GET", `/finance/overview?${qs({ from, to })}`),
