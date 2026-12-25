@@ -2,7 +2,7 @@ import prisma from '../libs/prisma.js'
 import { publish } from './connectRealtime.js'
 
 // App updates: other modules tell Connect when something happens (a deal is won, a payment comes
-// in…) and Zecro posts it to the channel chosen in Settings → Integrations → Zecro Connect, if that
+// in…) and Zecroo posts it to the channel chosen in Settings → Integrations → Zecroo Connect, if that
 // kind of update is switched on there. Never throws: a chat problem must not break the action.
 //
 //   postAppUpdate(organizationId, 'deal_won', { title: 'Deal won', text: 'Asha won Website redesign (₹2,40,000)', href: '/dashboard/crm' })

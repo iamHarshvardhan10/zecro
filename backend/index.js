@@ -76,7 +76,7 @@ if (!isMailConfigured) {
 }
 
 if (!isPushConfigured) {
-  console.warn('Browser notifications: VAPID keys not set, so nothing pops up when Zecro is closed. Run: npm run push:keys')
+  console.warn('Browser notifications: VAPID keys not set, so nothing pops up when Zecroo is closed. Run: npm run push:keys')
 }
 
 const server = app.listen(env.PORT, () => {

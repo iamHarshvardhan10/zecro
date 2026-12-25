@@ -75,11 +75,11 @@ test('no one else gets in: signed out, an organization’s owner, or an owner’
   visitor++
   const member = (await call('POST', '/api/auth/login', { body: { email: org.email, password: 'password1' } })).setCookie.split(';')[0]
   const paths = ['/me', '/overview', '/organizations', `/organizations/${org.organizationId}`, '/health', '/log']
-  for (const cookie of [undefined, member, member.replace('zecro_token', 'zecro_admin')]) {
+  for (const cookie of [undefined, member, member.replace('zecroo_token', 'zecroo_admin')]) {
     for (const path of paths) assert.equal((await call('GET', `/api/admin${path}`, { cookie })).status, 401, path)
   }
   // Nor the other way round.
-  const admin = (await session()).replace('zecro_admin', 'zecro_token')
+  const admin = (await session()).replace('zecroo_admin', 'zecroo_token')
   assert.equal((await call('GET', '/api/auth/me', { cookie: admin })).status, 401)
 })
 

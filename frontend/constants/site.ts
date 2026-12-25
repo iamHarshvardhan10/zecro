@@ -1,7 +1,7 @@
 import type { FooterColumn, NavLink } from "@/types";
 
 export const SITE = {
-  name: "Zecro",
+  name: "Zecroo",
   tagline: "All-in-one software for service businesses",
   description:
     "All-in-one software for modern service businesses: projects, clients, and billing, all in one place.",

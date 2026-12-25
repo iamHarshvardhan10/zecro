@@ -1,6 +1,7 @@
 import prisma from '../libs/prisma.js'
 import ApiError from '../utils/ApiError.js'
 import { logActivity } from './activity.service.js'
+import { orgToday } from './hr.service.js'
 import { createDraft, get as getInvoice } from './invoice.service.js'
 import { notify, notifyPermission } from './notification.service.js'
 
@@ -314,7 +315,7 @@ const billInclude = {
 
 const billBalance = (b) => Math.max(0, round2(num(b.total) - num(b.amountPaid) - num(b.tdsAmount)))
 
-const billOut = (b) => ({
+const billOut = (b, today) => ({
   id: b.id,
   supplier: b.supplier,
   vendorName: b.vendorName,
@@ -330,7 +331,7 @@ const billOut = (b) => ({
   tdsAmount: num(b.tdsAmount),
   balance: billBalance(b),
   status: b.status,
-  overdue: ['open', 'partially_paid'].includes(b.status) && !!b.dueDate && isoDate(b.dueDate) < new Date().toISOString().slice(0, 10),
+  overdue: ['open', 'partially_paid'].includes(b.status) && !!b.dueDate && isoDate(b.dueDate) < today,
   client: b.client,
   project: b.project,
   billable: b.billable,
@@ -358,7 +359,8 @@ export const listBills = async (req, q, take = 500) => {
     orderBy: [{ billDate: 'desc' }, { createdAt: 'desc' }],
     take,
   })
-  return rows.map(billOut)
+  const today = await orgToday(req.orgId)
+  return rows.map((b) => billOut(b, today))
 }
 
 const findBill = async (req, id) => {
@@ -367,7 +369,7 @@ const findBill = async (req, id) => {
   return b
 }
 
-export const getBill = async (req, id) => billOut(await findBill(req, id))
+export const getBill = async (req, id) => billOut(await findBill(req, id), await orgToday(req.orgId))
 
 const billData = async (req, input) => {
   checkCategory(input.category)
@@ -417,7 +419,7 @@ export const createBill = async (req, input) => {
   const data = await billData(req, input)
   const b = await prisma.vendorBill.create({ data: { ...data, organizationId: req.orgId, createdById: req.user.id }, include: billInclude })
   logActivity({ organizationId: req.orgId, actorId: req.user.id, action: 'recorded a bill from', target: `${b.vendorName} (₹${num(b.total)})` })
-  return billOut(b)
+  return billOut(b, await orgToday(req.orgId))
 }
 
 export const updateBill = async (req, id, input) => {
@@ -425,7 +427,7 @@ export const updateBill = async (req, id, input) => {
   if (b.status === 'cancelled') throw new ApiError(409, 'This bill was cancelled')
   if (b.invoiceId) throw new ApiError(409, 'This bill was billed to the client. Remove it from the invoice first.')
   const data = await billData(req, {
-    ...billOut(b),
+    ...billOut(b, await orgToday(req.orgId)),
     supplierId: b.supplierId,
     clientId: b.clientId,
     projectId: b.projectId,
@@ -434,14 +436,14 @@ export const updateBill = async (req, id, input) => {
   })
   if (data.total < num(b.amountPaid) + num(b.tdsAmount) - 0.005) throw new ApiError(400, 'The total can’t be less than what was already paid')
   const updated = await prisma.vendorBill.update({ where: { id }, data: { ...data, status: statusFor({ ...b, ...data }) }, include: billInclude })
-  return billOut(updated)
+  return billOut(updated, await orgToday(req.orgId))
 }
 
 export const cancelBill = async (req, id) => {
   const b = await findBill(req, id)
   if (b.payments.length) throw new ApiError(409, 'Remove the payments on this bill before cancelling it')
   const updated = await prisma.vendorBill.update({ where: { id }, data: { status: 'cancelled' }, include: billInclude })
-  return billOut(updated)
+  return billOut(updated, await orgToday(req.orgId))
 }
 
 export const deleteBill = async (req, id) => {

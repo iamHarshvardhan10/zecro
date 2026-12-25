@@ -74,7 +74,7 @@ export function SettingsView() {
         <NotificationSettings />
       </TabsContent>
       <TabsContent value="integrations" className="space-y-6">
-        {/* Team chat is built in (Zecro Connect) instead of an outside Slack workspace. */}
+        {/* Team chat is built in (Zecroo Connect) instead of an outside Slack workspace. */}
         <ConnectIntegration />
         <SectionCard title="Other integrations" description="Connect the tools your team already uses">
           <ToggleList items={INTEGRATION_TOGGLES} />

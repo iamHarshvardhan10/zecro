@@ -40,7 +40,7 @@ export function AppSidebar() {
   // Live counters shown next to menu items.
   const counts = useSidebarCounts();
 
-  // Zecro Connect: mentions and DMs first, else unread messages (muted channels excluded).
+  // Zecroo Connect: mentions and DMs first, else unread messages (muted channels excluded).
   const connect = useConnect().unread;
 
   const badges: Record<string, number> = {

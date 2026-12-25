@@ -13,7 +13,7 @@ const transporter = isMailConfigured
     })
   : null
 
-// The address part of MAIL_FROM ("Zecro <no-reply@x.com>" → "no-reply@x.com").
+// The address part of MAIL_FROM ("Zecroo <no-reply@x.com>" → "no-reply@x.com").
 const fromAddress = /<([^>]+)>/.exec(env.MAIL_FROM)?.[1] ?? env.MAIL_FROM.trim()
 
 // Sends an email. Without SMTP settings it logs the email instead (development).

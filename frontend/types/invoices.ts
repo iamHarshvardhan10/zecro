@@ -105,6 +105,8 @@ export type InvoiceSettings = {
   nextNumber: number;
   cnPrefix: string;
   cnNextNumber: number;
+  /** The financial year the two next numbers belong to, e.g. "2026-27". */
+  financialYear: string;
   dueDays: number;
   terms: string | null;
   notes: string | null;

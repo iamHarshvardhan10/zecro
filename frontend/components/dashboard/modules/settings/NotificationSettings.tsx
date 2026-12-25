@@ -36,11 +36,11 @@ const KINDS: { kind: NotificationKind; label: string; description: string; icon:
 
 const DEVICE_TEXT: Record<DeviceStatus, string> = {
   loading: "Checking this browser…",
-  on: "On. Notifications reach you here even when Zecro is closed.",
+  on: "On. Notifications reach you here even when Zecroo is closed.",
   off: "Off in this browser.",
   blocked: "Blocked. Allow notifications for this site in your browser’s settings (the icon next to the address), then reload.",
   "not-configured": "Not available yet: an administrator has to finish setting up notifications on the server.",
-  "ios-install": "On iPhone and iPad, notifications work once Zecro is on your Home Screen:",
+  "ios-install": "On iPhone and iPad, notifications work once Zecroo is on your Home Screen:",
   "ios-update": "Update this device to iOS 16.4 or later to get notifications. Until then they’re in the bell menu.",
   unsupported: "This browser can’t show notifications. They’re still in the bell menu.",
 };

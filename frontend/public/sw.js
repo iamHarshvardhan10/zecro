@@ -1,5 +1,5 @@
-// Zecro's service worker: shows notifications the server pushes (backend/src/libs/push.js), also when
-// no Zecro tab is open, and opens the right page when one is clicked. It caches nothing.
+// Zecroo's service worker: shows notifications the server pushes (backend/src/libs/push.js), also when
+// no Zecroo tab is open, and opens the right page when one is clicked. It caches nothing.
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
@@ -46,7 +46,7 @@ self.addEventListener("push", (event) => {
   } catch {
     // Not ours; show something rather than nothing.
   }
-  event.waitUntil(show({ title: data.title || "Zecro", body: data.body || "", href: data.href || "/dashboard", tag: data.tag }));
+  event.waitUntil(show({ title: data.title || "Zecroo", body: data.body || "", href: data.href || "/dashboard", tag: data.tag }));
 });
 
 self.addEventListener("notificationclick", (event) => {

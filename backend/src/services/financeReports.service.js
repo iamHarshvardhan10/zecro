@@ -1,4 +1,5 @@
 import prisma from '../libs/prisma.js'
+import { dayIn, orgTimeZone, orgToday } from './hr.service.js'
 import { monthlyGrossByUser } from './payroll.service.js'
 
 // Finance numbers, worked out from the real records (nothing is stored twice):
@@ -20,23 +21,22 @@ const round2 = (n) => Math.round(n * 100) / 100
 const toDbDate = (iso) => new Date(`${iso}T00:00:00Z`)
 const isoDate = (d) => (d ? d.toISOString().slice(0, 10) : null)
 const monthKey = (d) => d.toISOString().slice(0, 7)
-const todayIso = () => new Date().toISOString().slice(0, 10)
 const MAX_SALARY_MONTHS = 36
 
 /** The financial year (April–March) containing a date: { from, to }. */
-export const financialYear = (iso = todayIso()) => {
+export const financialYear = (iso) => {
   const [y, m] = iso.split('-').map(Number)
   const start = m >= 4 ? y : y - 1
   return { from: `${start}-04-01`, to: `${start + 1}-03-31` }
 }
 
-export const period = ({ from, to } = {}) => {
-  const fy = financialYear()
+const period = ({ from, to } = {}, today) => {
+  const fy = financialYear(today)
   return { from: from ?? fy.from, to: to ?? fy.to }
 }
 
 /** Months (YYYY-MM) from `from` to `to`, not past this month, the last MAX_SALARY_MONTHS at most. */
-export const monthsBetween = (from, to, today = todayIso()) => {
+export const monthsBetween = (from, to, today) => {
   const last = [to, today].sort()[0].slice(0, 7)
   const out = []
   let [y, m] = from.slice(0, 7).split('-').map(Number)
@@ -65,7 +65,7 @@ const monthEnd = (key) => {
  *   { userId, name, month, projectId, amount, tasks, totalTasks }
  */
 export const salaryAllocation = async (organizationId, from, to) => {
-  const months = monthsBetween(from, to)
+  const months = monthsBetween(from, to, await orgToday(organizationId))
   if (!months.length) return []
   const rangeStart = monthStart(months[0])
   const rangeEnd = monthEnd(months[months.length - 1])
@@ -182,7 +182,7 @@ const lifetimeProjectCosts = async (organizationId) => {
     prisma.vendorBill.groupBy({ by: ['projectId'], where: { organizationId, projectId: { not: null }, status: { not: 'cancelled' } }, _sum: { subtotal: true } }),
   ])
   const firstTask = await prisma.task.findFirst({ where: { organizationId, projectId: { not: null }, status: 'done' }, orderBy: { dueDate: 'asc' }, select: { dueDate: true } })
-  const salaries = firstTask?.dueDate ? await salaryAllocation(organizationId, isoDate(firstTask.dueDate), todayIso()) : []
+  const salaries = firstTask?.dueDate ? await salaryAllocation(organizationId, isoDate(firstTask.dueDate), await orgToday(organizationId)) : []
   const costs = new Map()
   const add = (id, v) => id && costs.set(id, (costs.get(id) ?? 0) + v)
   for (const e of expenses) add(e.projectId, num(e._sum.amount))
@@ -211,7 +211,7 @@ export const periodTotals = async (organizationId, from, to) => {
 // ---------- Client → project ledger ----------
 
 export const ledger = async (req, q) => {
-  const { from, to } = period(q)
+  const { from, to } = period(q, await orgToday(req.orgId))
   const [data, lifetime] = await Promise.all([loadPeriod(req.orgId, from, to), lifetimeProjectCosts(req.orgId)])
   const projectOf = new Map(data.projects.map((p) => [p.id, p]))
 
@@ -281,6 +281,7 @@ export const ledger = async (req, q) => {
 // ---------- One project / one client ----------
 
 const listsFor = async (organizationId, where) => {
+  const today = await orgToday(organizationId)
   const [invoices, expenses, bills] = await Promise.all([
     prisma.invoice.findMany({
       where: { organizationId, status: { in: [...ISSUED, 'draft'] }, ...where },
@@ -309,7 +310,7 @@ const listsFor = async (organizationId, where) => {
       project: i.project,
       ...(i.status === 'draft' ? { invoiced: num(i.total), revenue: num(i.taxableTotal), gst: 0, balance: num(i.total) } : invoiceValue(i)),
       received: round2(num(i.amountPaid) + num(i.tdsTotal)),
-      overdue: i.status !== 'draft' && i.status !== 'paid' && isoDate(i.dueDate) < todayIso(),
+      overdue: i.status !== 'draft' && i.status !== 'paid' && isoDate(i.dueDate) < today,
     })),
     expenses: expenses.map((e) => ({ ...e, date: isoDate(e.date), amount: num(e.amount), gstAmount: num(e.gstAmount), total: num(e.total) })),
     bills: bills.map((b) => ({
@@ -372,9 +373,9 @@ const unbilled = (lists) => [
   ...lists.bills.filter((b) => b.billable && !b.invoiceId).map((b) => ({ kind: 'bill', id: b.id, date: b.billDate, description: `${b.vendorName}: ${b.description}`, amount: b.subtotal })),
 ]
 
-const firstActivity = async (organizationId) => {
+const firstActivity = async (organizationId, today) => {
   const t = await prisma.task.findFirst({ where: { organizationId, status: 'done', projectId: { not: null } }, orderBy: { dueDate: 'asc' }, select: { dueDate: true } })
-  return t?.dueDate ? isoDate(t.dueDate) : todayIso()
+  return t?.dueDate ? isoDate(t.dueDate) : today
 }
 
 /** Everything about one project's money, over its whole life. */
@@ -384,7 +385,8 @@ export const projectFinance = async (req, id) => {
     select: { id: true, name: true, status: true, budget: true, startDate: true, dueDate: true, progress: true, client: { select: { id: true, name: true } }, lead: { select: { id: true, name: true } } },
   })
   if (!project) return null
-  const [lists, allSalaries] = await Promise.all([listsFor(req.orgId, { projectId: id }), salaryAllocation(req.orgId, await firstActivity(req.orgId), todayIso())])
+  const today = await orgToday(req.orgId)
+  const [lists, allSalaries] = await Promise.all([listsFor(req.orgId, { projectId: id }), salaryAllocation(req.orgId, await firstActivity(req.orgId, today), today)])
   const salaries = allSalaries.filter((s) => s.projectId === id)
   const totals = summarize(lists, salaries)
   const budget = num(project.budget)
@@ -406,10 +408,11 @@ export const clientFinance = async (req, id) => {
   const projects = await prisma.project.findMany({ where: { organizationId: req.orgId, clientId: id }, select: { id: true } })
   const projectIds = projects.map((p) => p.id)
   const where = { OR: [{ clientId: id }, { projectId: { in: projectIds } }] }
+  const today = await orgToday(req.orgId)
   const [lists, allSalaries, full] = await Promise.all([
     listsFor(req.orgId, where),
-    salaryAllocation(req.orgId, await firstActivity(req.orgId), todayIso()),
-    ledger(req, { from: '2000-01-01', to: todayIso() }),
+    salaryAllocation(req.orgId, await firstActivity(req.orgId, today), today),
+    ledger(req, { from: '2000-01-01', to: today }),
   ])
   const salaries = allSalaries.filter((s) => s.projectId && projectIds.includes(s.projectId))
   return {
@@ -425,10 +428,9 @@ export const clientFinance = async (req, id) => {
 
 // ---------- Overview: the company ----------
 
-const lastMonths = (n) => {
+const lastMonths = (n, today) => {
   const out = []
-  const d = new Date()
-  d.setUTCDate(1)
+  const d = toDbDate(today)
   for (let i = n - 1; i >= 0; i--) {
     const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1))
     out.push(x.toISOString().slice(0, 7))
@@ -437,7 +439,7 @@ const lastMonths = (n) => {
 }
 
 /** Month-by-month profit and loss, cash flow and GST for the last `n` months. */
-export const monthly = (organizationId, n = 12) => monthlyRows(organizationId, lastMonths(n))
+export const monthly = async (organizationId, n = 12) => monthlyRows(organizationId, lastMonths(n, await orgToday(organizationId)))
 
 /** The same, for these months (YYYY-MM, consecutive, oldest first). */
 export const monthlyRows = async (organizationId, months) => {
@@ -445,10 +447,13 @@ export const monthlyRows = async (organizationId, months) => {
   const from = `${months[0]}-01`
   const to = isoDate(monthEnd(months[months.length - 1]))
   const range = { gte: toDbDate(from), lte: toDbDate(to) }
+  const timeZone = await orgTimeZone(organizationId)
+  // Reimbursements are saved as a moment, not a date: fetch a day either side, then go by the local month.
+  const moments = { gte: new Date(range.gte.getTime() - 86400000), lte: new Date(range.lte.getTime() + 2 * 86400000) }
   const [data, billPayments, claimsPaid, slips] = await Promise.all([
     loadPeriod(organizationId, from, to),
     prisma.vendorBillPayment.findMany({ where: { bill: { organizationId }, date: range }, select: { amount: true, date: true } }),
-    prisma.expense.findMany({ where: { organizationId, kind: 'claim', status: 'reimbursed', reimbursedAt: { gte: toDbDate(from), lte: new Date(`${to}T23:59:59Z`) } }, select: { total: true, reimbursedAt: true } }),
+    prisma.expense.findMany({ where: { organizationId, kind: 'claim', status: 'reimbursed', reimbursedAt: moments }, select: { total: true, reimbursedAt: true } }),
     prisma.payslip.findMany({
       where: { organizationId, OR: months.map((k) => ({ year: Number(k.slice(0, 4)), month: Number(k.slice(5)) })) },
       select: { year: true, month: true, netPay: true },
@@ -476,7 +481,7 @@ export const monthlyRows = async (organizationId, months) => {
     if (e.kind === 'company') r.cashOut += num(e.total)
   }
   for (const c of claimsPaid) {
-    const r = at(c.reimbursedAt)
+    const r = at(dayIn(timeZone, c.reimbursedAt))
     if (r) r.cashOut += num(c.total)
   }
   for (const b of data.bills) {
@@ -508,8 +513,9 @@ export const monthlyRows = async (organizationId, months) => {
 }
 
 export const overview = async (req, q) => {
-  const p = period(q)
-  const monthStartIso = `${todayIso().slice(0, 7)}-01`
+  const today = await orgToday(req.orgId)
+  const p = period(q, today)
+  const monthStartIso = `${today.slice(0, 7)}-01`
   const [led, months, receivables, payables, claims, budgets, spendThisMonth, unbilledExp, unbilledBills] = await Promise.all([
     ledger(req, p),
     monthly(req.orgId, 12),
@@ -524,7 +530,6 @@ export const overview = async (req, q) => {
     prisma.expense.aggregate({ where: { organizationId: req.orgId, billable: true, invoiceId: null, status: { in: ['approved', 'reimbursed'] } }, _sum: { amount: true }, _count: true }),
     prisma.vendorBill.aggregate({ where: { organizationId: req.orgId, billable: true, invoiceId: null, status: { not: 'cancelled' } }, _sum: { subtotal: true }, _count: true }),
   ])
-  const today = todayIso()
   const due = (rows, paidKeys) =>
     rows.reduce(
       (acc, r) => {

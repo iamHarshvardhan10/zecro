@@ -6,8 +6,8 @@ import { publish } from './connectRealtime.js'
 
 // Notifications. notify() is the one way to tell a member something:
 //   1. it is saved for the bell menu (unless store: false);
-//   2. open Zecro tabs hear about it over the Connect live stream;
-//   3. it pops up on every browser where they turned notifications on (Web Push), also when Zecro
+//   2. open Zecroo tabs hear about it over the Connect live stream;
+//   3. it pops up on every browser where they turned notifications on (Web Push), also when Zecroo
 //      is closed.
 // Members choose in Settings → Notifications which kinds pop up. "Pause notifications" in Connect
 // (do not disturb) stops every popup; the bell menu still fills.
@@ -153,6 +153,6 @@ export const unsubscribe = async (req, { endpoint }) => {
 /** Settings → "Send a test". */
 export const sendTest = async (req) => {
   const devices = await prisma.pushSubscription.findMany({ where: { userId: req.user.id } })
-  const sent = await sendPush(devices, { title: 'Notifications are on', body: 'This is how Zecro will reach you, even when it’s closed.', href: '/dashboard', tag: 'test' }, { ttl: 60 })
+  const sent = await sendPush(devices, { title: 'Notifications are on', body: 'This is how Zecroo will reach you, even when it’s closed.', href: '/dashboard', tag: 'test' }, { ttl: 60 })
   return { sent }
 }

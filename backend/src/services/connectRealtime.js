@@ -3,7 +3,7 @@ import env from '../config/env.js'
 import prisma from '../libs/prisma.js'
 import redis, { isRedisReady } from '../libs/redis.js'
 
-// Live updates for Zecro Connect, over Server-Sent Events.
+// Live updates for Zecroo Connect, over Server-Sent Events.
 //
 // Each open Connect tab keeps one GET /api/connect/events stream. Events are addressed to users:
 // publish(userIds, event) writes to this server's streams for those users and, when Redis is up,

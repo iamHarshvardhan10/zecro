@@ -3,7 +3,7 @@ import ApiError from '../utils/ApiError.js'
 import { onlineUsers, publish } from './connectRealtime.js'
 import { notify } from './notification.service.js'
 
-// Zecro Connect: the organization's own team chat (see the Chat* models).
+// Zecroo Connect: the organization's own team chat (see the Chat* models).
 //
 // Who can do what:
 //   every member      chats when Connect is on: reads public channels, joins them, creates channels
@@ -11,7 +11,7 @@ import { notify } from './notification.service.js'
 //                     pins, saves, uploads files, searches what they can read, sets a status
 //   channel admins    (the creator, and anyone they make admin) rename the channel, set its topic,
 //                     add and remove members, archive it
-//   connect.manage    Settings → Integrations → Zecro Connect, and everything a channel admin can do
+//   connect.manage    Settings → Integrations → Zecroo Connect, and everything a channel admin can do
 //                     on every channel; deletes channels and anyone's messages
 //
 // Private channels and DMs are visible only to their members, even to connect.manage.
@@ -39,7 +39,7 @@ export const loadSettings = async (organizationId) => {
 
 const assertEnabled = async (req) => {
   const settings = await loadSettings(req.orgId)
-  if (!settings.enabled) throw new ApiError(403, 'Zecro Connect is turned off for your organization. An admin can turn it on in Settings → Integrations.')
+  if (!settings.enabled) throw new ApiError(403, 'Zecroo Connect is turned off for your organization. An admin can turn it on in Settings → Integrations.')
   return settings
 }
 

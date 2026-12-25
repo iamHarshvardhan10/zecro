@@ -10,7 +10,7 @@ import { MAX_REMINDER_MINUTES } from '../validations/schedule.validation.js'
 import { recordError } from '../services/systemError.service.js'
 
 // Time-based notifications, checked every minute:
-//   - Zecro meetings: 10 minutes before and at the start (host and invited members);
+//   - Zecroo meetings: 10 minutes before and at the start (host and invited members);
 //   - Scheduling events: at the reminders chosen (10 minutes before if none), and at the start;
 //   - CRM follow-ups: when they're due;
 //   - a morning summary of what's pending (09:30 in the member's time zone, on their working days).
@@ -98,7 +98,7 @@ const runEvents = async (now) => {
   const meetPrefix = meetingUrl('')
   for (const event of events) {
     const code = event.meetingUrl?.startsWith(meetPrefix) ? event.meetingUrl.slice(meetPrefix.length) : null
-    // All-day items have no moment to start at, and a Zecro meeting's start is handled above.
+    // All-day items have no moment to start at, and a Zecroo meeting's start is handled above.
     const lead = event.reminders.length ? event.reminders : event.allDay ? [] : [DEFAULT_LEAD]
     const minutesList = [...new Set([...lead, ...(event.allDay || code ? [] : [0])])]
     if (!minutesList.length) continue

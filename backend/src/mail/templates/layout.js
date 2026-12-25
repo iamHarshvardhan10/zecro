@@ -2,7 +2,7 @@ import env from '../../config/env.js'
 
 // Shared email design, matching the app's UI (frontend/app/globals.css):
 //   - Inter, near-black ink (#141414) on a warm off-white surface (#f4f4f2)
-//   - white cards with a soft border and large radius, the "Zecro" wordmark above them
+//   - white cards with a soft border and large radius, the "Zecroo" wordmark above them
 //   - pastel accent chips (purple, lime, blue, pink…) like the status pills and calendar events
 //   - black pill buttons like the app's primary buttons
 // Everything is inline-styled tables so it renders in Gmail, Outlook and Apple Mail.

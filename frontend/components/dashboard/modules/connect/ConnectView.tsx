@@ -207,7 +207,7 @@ export function ConnectView() {
     return (
       <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-white px-6 py-20 text-center">
         <span className="grid size-12 place-items-center rounded-2xl bg-brand-lime text-lg font-bold">Z</span>
-        <p className="text-lg font-medium text-ink">{off ? "Zecro Connect is turned off" : "Couldn't open Zecro Connect"}</p>
+        <p className="text-lg font-medium text-ink">{off ? "Zecroo Connect is turned off" : "Couldn't open Zecroo Connect"}</p>
         <p className="max-w-md text-sm text-ink-muted">{error}</p>
         {off ? (
           <Link href="/dashboard/settings?tab=integrations" className={buttonVariants({ variant: "outline" })}>

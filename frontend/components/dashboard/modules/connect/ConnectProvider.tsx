@@ -6,7 +6,7 @@ import { useSession } from "@/hooks/useSession";
 import { api } from "@/lib/api";
 import type { ConnectEvent } from "@/types/connect";
 
-// One live stream per browser tab for Zecro Connect, opened as soon as the dashboard loads, so the
+// One live stream per browser tab for Zecroo Connect, opened as soon as the dashboard loads, so the
 // sidebar badge works on every page, not only on /dashboard/connect. Notifications of every kind
 // arrive on the same stream; NotificationsProvider handles them.
 

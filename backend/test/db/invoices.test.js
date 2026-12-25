@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test'
 import prisma from '../../src/libs/prisma.js'
 import { registerOrganization } from '../../src/services/auth.service.js'
 import { closeRenderer } from '../../src/services/documentRender.service.js'
+import { orgToday } from '../../src/services/hr.service.js'
 import * as invoices from '../../src/services/invoice.service.js'
 import * as ops from '../../src/services/invoiceOps.service.js'
 import * as payroll from '../../src/services/payroll.service.js'
@@ -145,4 +146,20 @@ test('someone who left is paid up to their last day, even with their login off',
   const { rows } = await payroll.run(req, { year: 2026, month: 6 })
   assert.deepEqual([rows.length, rows[0].preview.lopDays, rows[0].preview.netPay], [1, 20, 8200])
   assert.equal((await payroll.run(req, { year: 2026, month: 7 })).rows.length, 0)
+})
+
+test('numbers carry on from another system, and can’t go back over used ones', async () => {
+  const { req, issued } = await setup()
+  const today = await orgToday(req.orgId)
+  const fy = (await invoices.getSettings(req)).financialYear
+  assert.equal((await invoices.updateSettings(req, { nextNumber: 246, cnNextNumber: 12 })).nextNumber, 246)
+  assert.equal(await issued(today), `INV/${fy}/0246`)
+  assert.equal(await issued(today), `INV/${fy}/0247`)
+  const now = await invoices.getSettings(req)
+  assert.deepEqual([now.nextNumber, now.cnNextNumber], [248, 12])
+  await assert.rejects(invoices.updateSettings(req, { nextNumber: 247 }), /number 247 is already used/)
+  await invoices.updateSettings(req, { prefix: 'A/', nextNumber: 300 })
+  assert.equal(await issued(today), `A/${fy}/0300`)
+  // Saving something else leaves the numbers alone.
+  assert.equal((await invoices.updateSettings(req, { dueDays: 7 })).nextNumber, 301)
 })

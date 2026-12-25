@@ -190,7 +190,7 @@ export class ApiError extends Error {
 }
 
 /** Sent on `window` after a task or invoice is changed, so the counts in the sidebar refresh. */
-export const COUNTS_CHANGED = "zecro:counts-changed";
+export const COUNTS_CHANGED = "zecroo:counts-changed";
 
 type ErrorBody = { message?: string; errors?: { field: string; message: string }[] };
 
@@ -692,7 +692,7 @@ export const api = {
   unsubscribePush: (endpoint: string) => request<void>("DELETE", "/notifications/subscriptions", { endpoint }),
   testNotification: () => request<{ sent: number }>("POST", "/notifications/test"),
 
-  // Zecro Connect (team chat). Live updates come from EventSource("/api/connect/events").
+  // Zecroo Connect (team chat). Live updates come from EventSource("/api/connect/events").
   connectBootstrap: () => request<ConnectBootstrap>("GET", "/connect/bootstrap"),
   connectUnread: () => request<{ enabled: boolean; unread: number; mentions: number; dnd: boolean }>("GET", "/connect/unread"),
   connectSettings: () => request<{ settings: ConnectSettings }>("GET", "/connect/settings").then((r) => r.settings),
@@ -796,7 +796,7 @@ export const api = {
   billToClient: (data: { expenseIds: string[]; billIds: string[]; markupPct: number; gstRate: number }) =>
     request<{ invoice: { id: string } }>("POST", "/finance/bill-to-client", data).then((r) => r.invoice),
 
-  // Zecro Meet (team side). The room itself talks to /api/public/meet (components/meet/roomApi.ts).
+  // Zecroo Meet (team side). The room itself talks to /api/public/meet (components/meet/roomApi.ts).
   meetings: (q: { filter?: "upcoming" | "past" | "recorded" | "all"; clientId?: string; q?: string } = {}) =>
     request<{ meetings: MeetingSummary[] }>(
       "GET",

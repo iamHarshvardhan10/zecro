@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
-const SAME_LINK = "zecro:same-link";
+const SAME_LINK = "zecroo:same-link";
 
 /**
  * State that starts from a link's `?name=` and follows later links to the same page, so a search

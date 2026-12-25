@@ -107,7 +107,7 @@ export function ConnectSidebar({ onCreate }: { onCreate: { open: boolean; set: (
       <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3">
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-lime text-sm font-bold text-ink">Z</span>
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-sm font-semibold text-ink">Zecro Connect</p>
+          <p className="truncate text-sm font-semibold text-ink">Zecroo Connect</p>
           <p className="flex items-center gap-1 text-[11px] text-ink-subtle">
             <span className={cn("size-1.5 rounded-full", connected ? "bg-emerald-500" : "bg-amber-400")} />
             {connected ? "Live" : "Reconnecting…"}

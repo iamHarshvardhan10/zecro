@@ -382,7 +382,7 @@ export const updateDeal = async (req, id, { ownerId, ...data }) => {
   return { deal: await getDeal(req, id), clientCreated: false }
 }
 
-/** Zecro Connect app update for a won deal. */
+/** Zecroo Connect app update for a won deal. */
 const announceWin = (req, deal) =>
   postAppUpdate(req.orgId, 'deal_won', {
     title: 'Deal won',
@@ -425,7 +425,7 @@ export const dealAccepted = async (organizationId, dealId, userId) => {
 }
 
 /**
- * Clients this member can pick for a meeting (Zecro Meet), with their contacts to invite and open
+ * Clients this member can pick for a meeting (Zecroo Meet), with their contacts to invite and open
  * deals, following the same visibility rules as the CRM (only their own without crm.all).
  */
 export const meetingClients = (req) =>

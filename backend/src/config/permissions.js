@@ -82,13 +82,13 @@ export const PERMISSION_GROUPS = [
   },
   {
     module: 'meetings',
-    label: 'Zecro Meet (video meetings)',
+    label: 'Zecroo Meet (video meetings)',
     // Every member can hold meetings and sees the ones they host or were invited to.
     permissions: [{ key: 'meetings.all', label: 'See every meeting in the organization, with recordings and transcripts' }],
   },
   {
     module: 'connect',
-    label: 'Zecro Connect (team chat)',
+    label: 'Zecroo Connect (team chat)',
     // Every member can chat; this is for running the workspace.
     permissions: [
       { key: 'connect.manage', label: 'Connect settings & app updates; rename, archive or delete any channel and message' },

@@ -12,7 +12,7 @@ import { SITE } from "@/constants/site";
 
 export const metadata: Metadata = {
   title: { template: `%s · ${SITE.name}`, default: `Dashboard · ${SITE.name}` },
-  // Lets members put Zecro on their Home Screen (iPhones only allow notifications from there). Only
+  // Lets members put Zecroo on their Home Screen (iPhones only allow notifications from there). Only
   // linked here, so the pages clients see (/m, /p, /i) never offer to install it.
   manifest: "/app.webmanifest",
   icons: { apple: "/icons/apple-touch-icon.png" },
@@ -24,7 +24,7 @@ export default function DashboardLayout({
 }: LayoutProps<"/dashboard">) {
   return (
     <SessionGate>
-      {/* Zecro Connect's live stream: sidebar badge and notifications on every dashboard page */}
+      {/* Zecroo Connect's live stream: sidebar badge and notifications on every dashboard page */}
       <ConnectProvider>
         <NotificationsProvider>
           <TooltipProvider>

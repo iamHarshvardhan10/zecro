@@ -1,4 +1,4 @@
-/** Zecro Meet. Mirrors backend/src/services/meet.service.js. */
+/** Zecroo Meet. Mirrors backend/src/services/meet.service.js. */
 
 export type MeetingStatus = "scheduled" | "live" | "ended" | "cancelled";
 type Ref = { id: string; name: string };

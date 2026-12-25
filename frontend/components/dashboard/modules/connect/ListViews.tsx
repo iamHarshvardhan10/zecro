@@ -36,7 +36,7 @@ function ListedRow({ m, badge }: { m: ListedMessage; badge?: ReactNode }) {
       {m.user ? <UserAvatar name={m.user.name} /> : <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-lime text-sm font-bold">Z</span>}
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-ink-muted">
-          <span className="text-sm font-semibold text-ink">{m.user?.name ?? "Zecro"}</span>
+          <span className="text-sm font-semibold text-ink">{m.user?.name ?? "Zecroo"}</span>
           <span>
             {m.parentId ? "replied in a thread in " : "in "}
             {where}

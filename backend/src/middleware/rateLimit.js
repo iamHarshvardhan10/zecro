@@ -31,6 +31,18 @@ export const authLimiter = rateLimit({
   message: { message: 'Too many attempts, please try again in a few minutes' },
 })
 
+// Links sent to clients and guests: invoices, proposals and meetings, by the link's :token or :code.
+// Without the visitor's address each link is counted on its own, so a busy one can't block the rest;
+// its limit is higher because everyone in a meeting then shares it.
+export const publicLinkLimiter = (limit, minutes, message = 'Too many requests, please try again shortly') =>
+  rateLimit({
+    ...common,
+    windowMs: minutes * 60 * 1000,
+    limit: perVisitor(limit, limit * 5),
+    keyGenerator: (req) => (visitorIp(req) ? visitorKey(req) : `link|${req.params.token ?? req.params.code}`),
+    message: { message },
+  })
+
 // Password guessing. Only failed logins count. Use after validate(), which normalizes the email.
 const loginMessage = { message: 'Too many failed logins, please try again in a few minutes or reset your password' }
 const makeLoginLimiters = () => [

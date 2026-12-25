@@ -27,13 +27,15 @@ export function InvoiceSettingsTab({ canManage }: { canManage: boolean }) {
   return <Form settings={data[0].settings} states={data[0].states} templates={data[1]} canManage={canManage} />;
 }
 
-type Key = Exclude<keyof InvoiceSettings, "organization" | "ready" | "nextNumber" | "cnNextNumber" | "remindersOn" | "reminderDays" | "dueDays">;
+type Key = Exclude<keyof InvoiceSettings, "organization" | "ready" | "nextNumber" | "cnNextNumber" | "financialYear" | "remindersOn" | "reminderDays" | "dueDays">;
 
 function Form({ settings: s, states, templates, canManage }: { settings: InvoiceSettings; states: string[]; templates: { id: string; name: string }[]; canManage: boolean }) {
   const [f, setF] = useState<Record<Key, string>>(() => {
     const keys: Key[] = ["legalName", "gstin", "pan", "state", "address", "email", "phone", "bankName", "accountName", "accountNumber", "ifsc", "branch", "upiId", "prefix", "cnPrefix", "terms", "notes", "templateId", "emailMessage"];
     return Object.fromEntries(keys.map((k) => [k, (s[k] as string | null) ?? ""])) as Record<Key, string>;
   });
+  const [saved, setSaved] = useState({ nextNumber: s.nextNumber, cnNextNumber: s.cnNextNumber });
+  const [next, setNext] = useState({ nextNumber: String(s.nextNumber), cnNextNumber: String(s.cnNextNumber) });
   const [dueDays, setDueDays] = useState(String(s.dueDays));
   const [remindersOn, setRemindersOn] = useState(s.remindersOn);
   const [reminderDays, setReminderDays] = useState(s.reminderDays.join(", "));
@@ -48,18 +50,33 @@ function Form({ settings: s, states, templates, canManage }: { settings: Invoice
     </FormField>
   );
 
+  const example = (prefix: string, n: string) => {
+    const number = `${prefix}${s.financialYear}/${(n || "1").padStart(4, "0")}`;
+    return `Next: ${number}${number.length > 16 ? ". GST allows at most 16 characters, so shorten the prefix." : ""}`;
+  };
+  const nextField = (k: "nextNumber" | "cnNextNumber", label: string, prefix: string) => (
+    <FormField id={`ivs-${k}`} label={label} hint={example(prefix, next[k])} error={errors[k]}>
+      <Input id={`ivs-${k}`} inputMode="numeric" value={next[k]} maxLength={6} disabled={off} onChange={(e) => setNext((x) => ({ ...x, [k]: e.target.value.replace(/\D/g, "") }))} />
+    </FormField>
+  );
+
   const save = async () => {
     setPending(true);
     setErrors({});
     setNotice(null);
     const nul = (v: string) => v.trim() || null;
     try {
-      await api.updateInvoiceSettings({
+      // Only sent when changed: invoices issued since this page opened have moved the numbers on.
+      const changed = (["nextNumber", "cnNextNumber"] as const).filter((k) => next[k] && Number(next[k]) !== saved[k]);
+      const settings = await api.updateInvoiceSettings({
+        ...Object.fromEntries(changed.map((k) => [k, Number(next[k])])),
         ...(Object.fromEntries(Object.entries(f).map(([k, v]) => [k, ["prefix", "cnPrefix"].includes(k) ? v.trim() : nul(v)])) as Partial<InvoiceSettings>),
         dueDays: Number(dueDays) || 0,
         remindersOn,
         reminderDays: reminderDays.split(/[\s,]+/).map(Number).filter((n) => n > 0),
       });
+      setSaved({ nextNumber: settings.nextNumber, cnNextNumber: settings.cnNextNumber });
+      setNext({ nextNumber: String(settings.nextNumber), cnNextNumber: String(settings.cnNextNumber) });
       setNotice({ tone: "success", text: "Invoice settings saved. New invoices use them; issued ones keep what they were issued with." });
     } catch (err) {
       if (err instanceof ApiError && Object.keys(err.fieldErrors).length) setErrors(err.fieldErrors);
@@ -100,10 +117,12 @@ function Form({ settings: s, states, templates, canManage }: { settings: Invoice
         </div>
       </SectionCard>
 
-      <SectionCard title="Numbering & due date" description="Numbers restart each financial year (April).">
-        <div className="grid gap-4 sm:grid-cols-3">
-          {field("prefix", "Invoice prefix", { max: 10, hint: `e.g. ${f.prefix || "INV/"}2026-27/0001` })}
+      <SectionCard title="Numbering & due date" description="Numbers restart at 1 each financial year (April). Moving from other software? Set the next number to carry on from your last invoice.">
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          {field("prefix", "Invoice prefix", { max: 10 })}
+          {nextField("nextNumber", "Next invoice number", f.prefix)}
           {field("cnPrefix", "Credit note prefix", { max: 10 })}
+          {nextField("cnNextNumber", "Next credit note number", f.cnPrefix)}
           <FormField id="ivs-due" label="Due after (days)">
             <Input id="ivs-due" inputMode="numeric" value={dueDays} disabled={off} onChange={(e) => setDueDays(e.target.value.replace(/\D/g, ""))} />
           </FormField>

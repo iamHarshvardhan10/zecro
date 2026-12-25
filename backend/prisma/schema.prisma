@@ -2130,11 +2130,11 @@ model NotificationSettings {
 }
 
 // ==================================================================
-// Zecro Connect (team chat)
+// Zecroo Connect (team chat)
 // ==================================================================
 // Every organization has its own Connect workspace: channels (public / private), direct messages
 // (one-to-one or a small group), threads, reactions, mentions, files, pins and saved messages.
-// Messages arrive live over Server-Sent Events (connectRealtime.js). Zecro itself can post app
+// Messages arrive live over Server-Sent Events (connectRealtime.js). Zecroo itself can post app
 // updates (deal won, payment received…) to a channel chosen in Settings → Integrations.
 //
 // Message bodies are plain text with light formatting (*bold*, _italic_, ~strike~, `code`,
@@ -2211,10 +2211,10 @@ model ChatMessage {
   id             String    @id @default(uuid())
   organizationId String
   channelId      String
-  userId         String? // null for app updates posted by Zecro
+  userId         String? // null for app updates posted by Zecroo
   parentId       String? // set on a thread reply
   body           String
-  kind           String    @default("message") // message | system (joined, renamed…) | app (Zecro update)
+  kind           String    @default("message") // message | system (joined, renamed…) | app (Zecroo update)
   mentions       String[]  @default([]) // user ids mentioned
   mentionsAll    Boolean   @default(false) // <!channel> or <!here>
   // A thread reply also shown in the channel ("Also send to #channel").
@@ -2309,7 +2309,7 @@ model ChatProfile {
 }
 
 // ==================================================================
-// Zecro Meet (video meetings)
+// Zecroo Meet (video meetings)
 // ==================================================================
 // Browser-to-browser video (WebRTC). The backend only relays the connection set-up messages between
 // the people in a meeting (meetRealtime.js). Anyone with the link (/m/<code>) can ask to join; people
@@ -2466,7 +2466,7 @@ model MeetingRecording {
 }
 
 // ---------- Platform admin (/admin) ----------
-// Zecro's own staff, above all organizations. Separate from User on purpose: no organization account
+// Zecroo's own staff, above all organizations. Separate from User on purpose: no organization account
 // can ever be given access. Accounts are made on the server only: npm run admin:create
 
 model PlatformAdmin {

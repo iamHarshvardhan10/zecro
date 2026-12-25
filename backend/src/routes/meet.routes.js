@@ -1,8 +1,8 @@
 import express, { Router } from 'express'
-import { rateLimit } from 'express-rate-limit'
 import env from '../config/env.js'
 import * as meet from '../controllers/meet.controller.js'
 import { requireAuth } from '../middleware/auth.js'
+import { publicLinkLimiter } from '../middleware/rateLimit.js'
 import validate from '../middleware/validate.js'
 import { authenticate } from '../services/auth.service.js'
 import { MAX_CHUNK } from '../services/meet.service.js'
@@ -71,8 +71,7 @@ meetingRoutes.post('/:id/recordings/:recordingId/finish', validate(recordingPara
 
 export const publicMeetRoutes = Router()
 const code = validate(codeParam, 'params')
-const byIp = (limit, minutes) =>
-  rateLimit({ windowMs: minutes * 60 * 1000, limit, standardHeaders: 'draft-8', legacyHeaders: false, message: { message: 'Too many requests, please slow down' } })
+const limited = (limit, minutes) => publicLinkLimiter(limit, minutes, 'Too many requests, please slow down')
 
 const optionalUser = async (req, res, next) => {
   const user = await authenticate(req.cookies?.[env.COOKIE_NAME]).catch(() => null)
@@ -81,16 +80,16 @@ const optionalUser = async (req, res, next) => {
 }
 
 publicMeetRoutes.use(optionalUser)
-publicMeetRoutes.get('/:code', byIp(120, 5), code, meet.preview)
-publicMeetRoutes.post('/:code/join', byIp(20, 10), code, validate(joinSchema), meet.join)
+publicMeetRoutes.get('/:code', code, limited(120, 5), meet.preview)
+publicMeetRoutes.post('/:code/join', code, limited(20, 10), validate(joinSchema), meet.join)
 publicMeetRoutes.get('/:code/events', code, validate(visitQuery, 'query'), meet.events)
 publicMeetRoutes.post('/:code/enter', code, meet.enter)
 // Connection set-up is chatty at the start (many ICE candidates), so it gets a generous limit.
-publicMeetRoutes.post('/:code/signal', byIp(3000, 5), code, validate(signalSchema), meet.signal)
-publicMeetRoutes.post('/:code/media', byIp(600, 5), code, validate(mediaSchema), meet.media)
-publicMeetRoutes.post('/:code/chat', byIp(200, 5), code, validate(chatSchema), meet.chat)
-publicMeetRoutes.post('/:code/caption', byIp(1200, 5), code, validate(captionSchema), meet.caption)
-publicMeetRoutes.post('/:code/reaction', byIp(200, 5), code, validate(reactionSchema), meet.reaction)
+publicMeetRoutes.post('/:code/signal', code, limited(3000, 5), validate(signalSchema), meet.signal)
+publicMeetRoutes.post('/:code/media', code, limited(600, 5), validate(mediaSchema), meet.media)
+publicMeetRoutes.post('/:code/chat', code, limited(200, 5), validate(chatSchema), meet.chat)
+publicMeetRoutes.post('/:code/caption', code, limited(1200, 5), validate(captionSchema), meet.caption)
+publicMeetRoutes.post('/:code/reaction', code, limited(200, 5), validate(reactionSchema), meet.reaction)
 publicMeetRoutes.post('/:code/transcription', code, validate(toggleSchema), meet.transcription)
 publicMeetRoutes.post('/:code/lobby', code, validate(toggleSchema), meet.lobby)
 publicMeetRoutes.post('/:code/admit', code, validate(admitSchema), meet.admit)

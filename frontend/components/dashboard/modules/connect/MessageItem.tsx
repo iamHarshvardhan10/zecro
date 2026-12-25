@@ -50,7 +50,7 @@ type MessageItemProps = {
   onSavedChange?: (id: string, saved: boolean) => void;
 };
 
-/** The Zecro "app" avatar for app updates. */
+/** The Zecroo "app" avatar for app updates. */
 function AppAvatar() {
   return <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-lime text-sm font-bold text-ink">Z</span>;
 }
@@ -191,7 +191,7 @@ export const MessageItem = memo(function MessageItem({
           <div className="flex items-baseline gap-2">
             {m.kind === "app" ? (
               <>
-                <span className="text-sm font-semibold text-ink">Zecro</span>
+                <span className="text-sm font-semibold text-ink">Zecroo</span>
                 <span className="rounded bg-surface px-1 text-[10px] font-medium text-ink-muted">APP</span>
               </>
             ) : (
@@ -228,7 +228,7 @@ export const MessageItem = memo(function MessageItem({
             {m.editedAt && <span className="text-[11px] text-ink-subtle">(edited)</span>}
             {m.kind === "app" && m.meta?.href && (
               <Link href={m.meta.href} className="mt-1 inline-flex items-center gap-1 text-xs text-[#2f68c0] hover:underline">
-                Open in Zecro <ExternalLink className="size-3" />
+                Open in Zecroo <ExternalLink className="size-3" />
               </Link>
             )}
             {m.attachments.length > 0 && <Attachments files={m.attachments} />}

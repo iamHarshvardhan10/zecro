@@ -3,7 +3,7 @@ import { COLORS, escapeHtml, layout, multiline } from './layout.js'
 
 // Proposal emails.
 //   proposalEmail        to the client: the organization's message, the PDF attached, and a button to
-//                        view and accept or decline online. Carries the organization's name, not Zecro's.
+//                        view and accept or decline online. Carries the organization's name, not Zecroo's.
 //   proposalOwnerEmail   to the proposal's owner: viewed / accepted / declined / no reply / expired.
 
 const FONT = "Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"

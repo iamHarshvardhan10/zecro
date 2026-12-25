@@ -36,7 +36,7 @@ router.get('/health', (req, res) => {
 })
 
 router.use('/auth', authRoutes)
-router.use('/admin', adminRoutes) // Zecro's own staff, not members
+router.use('/admin', adminRoutes) // Zecroo's own staff, not members
 router.use('/overview', overviewRoutes)
 router.use('/search', searchRoutes)
 router.use('/finance', financeRoutes)

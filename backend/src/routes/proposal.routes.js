@@ -1,8 +1,7 @@
 import { Router } from 'express'
-import { rateLimit } from 'express-rate-limit'
 import * as proposals from '../controllers/proposal.controller.js'
 import { requireAuth, requirePermission } from '../middleware/auth.js'
-import { documentSendLimiter } from '../middleware/rateLimit.js'
+import { documentSendLimiter, publicLinkLimiter } from '../middleware/rateLimit.js'
 import validate from '../middleware/validate.js'
 import { idParam } from '../validations/common.validation.js'
 import {
@@ -45,11 +44,9 @@ proposalRoutes.post('/:id/outcome', manage, id, validate(outcomeSchema), proposa
 // ---------- The client's link: /api/public/proposals/:token (no sign-in) ----------
 
 export const publicProposalRoutes = Router()
-const byIp = (limit, windowMinutes, message) =>
-  rateLimit({ windowMs: windowMinutes * 60 * 1000, limit, standardHeaders: 'draft-8', legacyHeaders: false, message: { message } })
 const token = validate(tokenParam, 'params')
 
-publicProposalRoutes.get('/:token', byIp(120, 10, 'Too many requests, please try again shortly'), token, proposals.publicView)
-publicProposalRoutes.get('/:token/pdf', byIp(20, 10, 'Too many downloads, please try again in a few minutes'), token, proposals.publicPdf)
-publicProposalRoutes.post('/:token/accept', byIp(10, 10, 'Too many attempts, please try again shortly'), token, validate(acceptSchema), proposals.publicAccept)
-publicProposalRoutes.post('/:token/decline', byIp(10, 10, 'Too many attempts, please try again shortly'), token, validate(declineSchema), proposals.publicDecline)
+publicProposalRoutes.get('/:token', token, publicLinkLimiter(120, 10), proposals.publicView)
+publicProposalRoutes.get('/:token/pdf', token, publicLinkLimiter(20, 10, 'Too many downloads, please try again in a few minutes'), proposals.publicPdf)
+publicProposalRoutes.post('/:token/accept', token, publicLinkLimiter(10, 10, 'Too many attempts, please try again shortly'), validate(acceptSchema), proposals.publicAccept)
+publicProposalRoutes.post('/:token/decline', token, publicLinkLimiter(10, 10, 'Too many attempts, please try again shortly'), validate(declineSchema), proposals.publicDecline)

@@ -1,6 +1,6 @@
 import { layout } from './layout.js'
 
-// Zecro Meet emails: the invitation (with a calendar invite attached) and the cancellation.
+// Zecroo Meet emails: the invitation (with a calendar invite attached) and the cancellation.
 
 const dateFmt = (d, timeZone) => d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone })
 const timeFmt = (d, timeZone, zone = false) =>

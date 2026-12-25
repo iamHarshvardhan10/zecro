@@ -1,4 +1,4 @@
-/** Zecro Connect, the organization's team chat. Mirrors backend/src/services/connect.service.js. */
+/** Zecroo Connect, the organization's team chat. Mirrors backend/src/services/connect.service.js. */
 
 import type { AppNotification } from "./notifications";
 

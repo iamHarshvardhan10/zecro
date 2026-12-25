@@ -40,7 +40,7 @@ const RRULES = {
   monthly: 'FREQ=MONTHLY',
 }
 
-const uidOf = (event) => `${event.id}@${new URL(env.CLIENT_URL).hostname || 'zecro'}`
+const uidOf = (event) => `${event.id}@${new URL(env.CLIENT_URL).hostname || 'zecroo'}`
 
 /**
  * @param event   the CalendarEvent row

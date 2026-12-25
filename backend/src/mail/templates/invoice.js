@@ -1,6 +1,6 @@
 import { COLORS, escapeHtml, multiline } from './layout.js'
 
-// Emails to clients about invoices. They carry the organization's name (not Zecro's), the amounts,
+// Emails to clients about invoices. They carry the organization's name (not Zecroo's), the amounts,
 // and how to pay (bank / UPI), with the PDF(s) attached.
 //   invoiceEmail     a new invoice
 //   reminderEmail    an overdue invoice

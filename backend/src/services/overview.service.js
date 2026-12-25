@@ -130,7 +130,7 @@ const myLeave = async (req, today) => {
   }
 }
 
-const myProjects = async (req) => {
+const myProjects = async (req, today) => {
   const projects = await prisma.project.findMany({
     where: {
       organizationId: req.orgId,
@@ -141,7 +141,6 @@ const myProjects = async (req) => {
     orderBy: [{ dueDate: { sort: 'asc', nulls: 'last' } }],
     take: 5,
   })
-  const today = new Date().toISOString().slice(0, 10)
   return projects.map((p) => ({
     id: p.id,
     name: p.name,
@@ -187,7 +186,7 @@ const me = async (req, today) => {
     safe('leave', () => myLeave(req, today)),
     safe('payslip', () => payrollService.mine(req)),
     safe('assets', () => prisma.inventoryAsset.count({ where: { organizationId: req.orgId, assignedToId: req.user.id } })),
-    has('projects.view') ? safe('projects', () => myProjects(req)) : null,
+    has('projects.view') ? safe('projects', () => myProjects(req, today)) : null,
     has('crm.view') ? safe('follow-ups', () => myFollowUps(req)) : null,
   ])
   return {
@@ -363,9 +362,8 @@ const sales = async (req, today) => {
 
 // ---------- Finance ----------
 
-const finance = async (req) => {
-  const todayUtc = new Date().toISOString().slice(0, 10)
-  const monthStart = `${todayUtc.slice(0, 7)}-01`
+const finance = async (req, today) => {
+  const monthStart = `${today.slice(0, 7)}-01`
   const [issued, payments, drafts] = await Promise.all([
     prisma.invoice.findMany({
       where: { organizationId: req.orgId, status: { in: ['sent', 'partially_paid'] } },
@@ -383,7 +381,7 @@ const finance = async (req) => {
   const open = issued
     .map((i) => ({ ...i, balance: Math.max(0, invoiceBalance(i)), due: isoDate(i.dueDate) }))
     .filter((i) => i.balance > 0.005)
-  const overdue = open.filter((i) => i.due < todayUtc).sort((a, b) => a.due.localeCompare(b.due))
+  const overdue = open.filter((i) => i.due < today).sort((a, b) => a.due.localeCompare(b.due))
   return {
     outstanding: round2(open.reduce((s, i) => s + i.balance, 0)),
     overdue: round2(overdue.reduce((s, i) => s + i.balance, 0)),
@@ -397,7 +395,7 @@ const finance = async (req) => {
       client: i.client,
       dueDate: i.due,
       balance: i.balance,
-      daysOverdue: Math.round((Date.now() - i.dueDate.getTime()) / DAY_MS),
+      daysOverdue: Math.round((toDbDate(today) - i.dueDate) / DAY_MS),
     })),
   }
 }
@@ -475,7 +473,7 @@ export const overview = async (req) => {
       has('hr.view') ? safe('people', () => people(req)) : null,
       // crm.view alone (employees) only reads the CRM; the pipeline is for people who sell.
       has('crm.view') && has('crm.manage') ? safe('sales', () => sales(req, today)) : null,
-      has('invoices.view') ? safe('finance', () => finance(req)) : null,
+      has('invoices.view') ? safe('finance', () => finance(req, today)) : null,
       has('inventory.view') ? safe('inventory', () => inventory(req)) : null,
       has('payroll.view') ? safe('payroll', () => payroll(req, today)) : null,
       has('members.manage') ? safe('activity', () => activity(req)) : null,

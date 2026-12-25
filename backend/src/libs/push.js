@@ -4,7 +4,7 @@ import env from '../config/env.js'
 import prisma from './prisma.js'
 
 // Web Push: hands a notification to the browser maker's push service (Google, Mozilla, Microsoft,
-// Apple), which delivers it to the member's browser even when no Zecro tab is open. The payload is
+// Apple), which delivers it to the member's browser even when no Zecroo tab is open. The payload is
 // encrypted for that browser, so the push service can't read it. The VAPID keys identify this server.
 
 export const isPushConfigured = !!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY)

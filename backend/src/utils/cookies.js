@@ -13,7 +13,7 @@ export const setAuthCookie = (res, token) =>
   res.cookie(env.COOKIE_NAME, token, { ...baseOptions, maxAge: MAX_AGE_MS })
 
 // The admin panel's own cookie: sent only to /api/admin, and never from another site.
-export const ADMIN_COOKIE = 'zecro_admin'
+export const ADMIN_COOKIE = 'zecroo_admin'
 const adminOptions = { ...baseOptions, sameSite: 'strict', path: '/api/admin' }
 
 export const setAdminCookie = (res, token, hours) =>

@@ -64,7 +64,7 @@ export const DASHBOARD_NAV: NavGroup[] = [
     ],
   },
   {
-    label: "Zecro Plus",
+    label: "Zecroo Plus",
     items: [
       { title: "Connect", href: "/dashboard/connect", icon: MessageCircleMore },
       { title: "Meet", href: "/dashboard/meet", icon: Video },
@@ -86,6 +86,6 @@ export const DASHBOARD_ROUTE_TITLES: Record<string, string> = Object.fromEntries
 
 export const CURRENT_USER = {
   name: "Olivia Brown",
-  email: "olivia@zecro.io",
+  email: "olivia@zecroo.io",
   role: "Admin",
 } as const;

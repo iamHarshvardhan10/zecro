@@ -10,7 +10,7 @@ import type { AppNotification, NotificationKind, NotificationSettings } from "@/
 import { useConnect, useConnectEvents } from "../connect/ConnectProvider";
 
 // The bell menu's list, and notifications in this browser. New ones arrive over Connect's live
-// stream; popups come from the server through the service worker, so they also work with Zecro
+// stream; popups come from the server through the service worker, so they also work with Zecroo
 // closed. If only the live part works here (no push), the open tab shows the popup itself.
 
 /** Notifications in this browser. */

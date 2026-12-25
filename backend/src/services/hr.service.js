@@ -36,8 +36,9 @@ const addMonths = (iso, n) => {
 const daysBetween = (a, b) => Math.round((new Date(`${b}T00:00:00Z`) - new Date(`${a}T00:00:00Z`)) / DAY_MS)
 export const dayIn = (tz, at = new Date()) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)
-export const orgToday = async (organizationId) =>
-  dayIn((await prisma.organization.findUnique({ where: { id: organizationId }, select: { timeZone: true } }))?.timeZone ?? 'Asia/Kolkata')
+export const orgTimeZone = async (organizationId) =>
+  (await prisma.organization.findUnique({ where: { id: organizationId }, select: { timeZone: true } }))?.timeZone ?? 'Asia/Kolkata'
+export const orgToday = async (organizationId) => dayIn(await orgTimeZone(organizationId))
 
 // ---------- Settings ----------
 

@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import * as inv from '../controllers/invoice.controller.js'
 import { requireAuth, requirePermission } from '../middleware/auth.js'
-import { documentRenderLimiter, documentSendLimiter } from '../middleware/rateLimit.js'
+import { documentRenderLimiter, documentSendLimiter, publicLinkLimiter } from '../middleware/rateLimit.js'
 import validate from '../middleware/validate.js'
 import { idParam } from '../validations/common.validation.js'
 import {
@@ -72,7 +72,6 @@ invoiceRoutes.post('/:id/credit-notes', manage, id, validate(creditNoteSchema), 
 // ---------- The client's link: /api/public/invoices/:token (no sign-in) ----------
 
 export const publicInvoiceRoutes = Router()
-const byIp = (limit, message) => rateLimit({ windowMs: 10 * 60 * 1000, limit, standardHeaders: 'draft-8', legacyHeaders: false, message: { message } })
 const token = validate(tokenParam, 'params')
-publicInvoiceRoutes.get('/:token', byIp(120, 'Too many requests, please try again shortly'), token, inv.publicView)
-publicInvoiceRoutes.get('/:token/pdf', byIp(20, 'Too many downloads, please try again in a few minutes'), token, inv.publicPdf)
+publicInvoiceRoutes.get('/:token', token, publicLinkLimiter(120, 10), inv.publicView)
+publicInvoiceRoutes.get('/:token/pdf', token, publicLinkLimiter(20, 10, 'Too many downloads, please try again in a few minutes'), inv.publicPdf)

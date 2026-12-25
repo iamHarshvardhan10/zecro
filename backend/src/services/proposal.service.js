@@ -9,6 +9,7 @@ import { logActivity } from './activity.service.js'
 import { inr, postAppUpdate } from './connectApp.js'
 import { dealAccepted, dealProposalSent, recordActivity } from './crm.service.js'
 import { renderFile } from './document.service.js'
+import { dayIn, orgTimeZone, orgToday } from './hr.service.js'
 import { notify } from './notification.service.js'
 import { amountInWords, money } from './payrollCalc.js'
 
@@ -23,7 +24,6 @@ const num = (d) => (d == null ? 0 : Number(d))
 const round2 = (n) => Math.round(n * 100) / 100
 const isoDate = (d) => (d ? d.toISOString().slice(0, 10) : null)
 const toDbDate = (iso) => (iso ? new Date(`${iso}T00:00:00Z`) : iso)
-const todayIso = () => new Date().toISOString().slice(0, 10)
 const addDays = (iso, n) => isoDate(new Date(new Date(`${iso}T00:00:00Z`).getTime() + n * 86400000))
 const longDate = (iso) =>
   iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : ''
@@ -68,8 +68,7 @@ export const updateSettings = async (req, data) => {
 }
 
 /** PRO-2026-001: the counter starts again at 1 each calendar year. Inside a transaction. */
-const nextNumber = async (tx, organizationId) => {
-  const year = new Date().getUTCFullYear()
+const nextNumber = async (tx, organizationId, year) => {
   await tx.proposalSettings.upsert({ where: { organizationId }, create: { ...DEFAULT_SETTINGS, organizationId }, update: {} })
   await tx.$queryRaw`SELECT id FROM "ProposalSettings" WHERE "organizationId" = ${organizationId} FOR UPDATE`
   const s = await tx.proposalSettings.findUnique({ where: { organizationId } })
@@ -138,7 +137,8 @@ ${sum('Total', `₹ ${money(p.total)}`, true, SHADE)}
 const AUTO = /^(org\.|sender\.|today$|page$|numpages$)/
 
 const fillValues = async (organizationId, sender, proposal, priced) => {
-  const [org, client, deal] = await Promise.all([
+  const [today, org, client, deal] = await Promise.all([
+    orgToday(organizationId),
     prisma.organization.findUnique({ where: { id: organizationId } }),
     proposal.clientId ? prisma.client.findUnique({ where: { id: proposal.clientId } }) : null,
     proposal.dealId ? prisma.lead.findUnique({ where: { id: proposal.dealId } }) : null,
@@ -152,11 +152,11 @@ const fillValues = async (organizationId, sender, proposal, priced) => {
     'org.website': org.website ?? '',
     'sender.name': sender?.name ?? '',
     'sender.email': sender?.email ?? '',
-    today: longDate(todayIso()),
+    today: longDate(today),
     proposal_number: proposal.number,
     proposal_title: proposal.title,
     project_name: proposal.title,
-    proposal_date: longDate(todayIso()),
+    proposal_date: longDate(today),
     valid_until: longDate(isoDate(proposal.validUntil)),
     client_company: company,
     client_name: proposal.recipientName || company,
@@ -225,14 +225,14 @@ const include = {
   },
 }
 
-const effectiveStatus = (p) =>
-  OPEN.includes(p.status) && p.validUntil && isoDate(p.validUntil) < todayIso() ? 'expired' : p.status
+const effectiveStatus = (p, today) =>
+  OPEN.includes(p.status) && p.validUntil && isoDate(p.validUntil) < today ? 'expired' : p.status
 
-const summaryOut = (p) => ({
+const summaryOut = (p, today) => ({
   id: p.id,
   number: p.number,
   title: p.title,
-  status: effectiveStatus(p),
+  status: effectiveStatus(p, today),
   client: p.client ? { id: p.client.id, name: p.client.name } : null,
   deal: p.deal ? { id: p.deal.id, title: p.deal.title, stage: p.deal.stage } : null,
   company: p.client?.name ?? p.deal?.company ?? null,
@@ -250,10 +250,10 @@ const summaryOut = (p) => ({
   updatedAt: p.updatedAt,
 })
 
-const detailOut = (p) => {
+const detailOut = (p, today) => {
   const latest = p.versions[0]
   return {
-    ...summaryOut(p),
+    ...summaryOut(p, today),
     template: p.template,
     link: publicLink(p.token),
     acceptedName: p.acceptedName,
@@ -289,8 +289,10 @@ export const list = async (req) => {
     include: { client: include.client, deal: include.deal, owner: include.owner },
     orderBy: { updatedAt: 'desc' },
   })
-  const proposals = rows.map(summaryOut)
-  const monthStart = `${todayIso().slice(0, 7)}-01`
+  const timeZone = await orgTimeZone(req.orgId)
+  const today = dayIn(timeZone)
+  const proposals = rows.map((p) => summaryOut(p, today))
+  const monthStart = `${today.slice(0, 7)}-01`
   const decided = proposals.filter((p) => p.status === 'accepted' || p.status === 'declined')
   return {
     proposals,
@@ -298,10 +300,10 @@ export const list = async (req) => {
       awaiting: proposals.filter((p) => OPEN.includes(p.status)).length,
       awaitingValue: round2(proposals.filter((p) => OPEN.includes(p.status)).reduce((s, p) => s + p.value, 0)),
       acceptedThisMonth: round2(
-        proposals.filter((p) => p.status === 'accepted' && p.respondedAt && isoDate(p.respondedAt) >= monthStart).reduce((s, p) => s + p.value, 0),
+        proposals.filter((p) => p.status === 'accepted' && p.respondedAt && dayIn(timeZone, p.respondedAt) >= monthStart).reduce((s, p) => s + p.value, 0),
       ),
       acceptRate: decided.length ? Math.round((decided.filter((p) => p.status === 'accepted').length / decided.length) * 100) : null,
-      expiringSoon: proposals.filter((p) => OPEN.includes(p.status) && p.validUntil && p.validUntil <= addDays(todayIso(), 7)).length,
+      expiringSoon: proposals.filter((p) => OPEN.includes(p.status) && p.validUntil && p.validUntil <= addDays(today, 7)).length,
     },
   }
 }
@@ -312,7 +314,7 @@ const find = async (req, id) => {
   return p
 }
 
-export const get = async (req, id) => detailOut(await find(req, id))
+export const get = async (req, id) => detailOut(await find(req, id), await orgToday(req.orgId))
 
 /** Clients, deals and templates to choose from in the proposal form. */
 export const options = async (req) => {
@@ -360,10 +362,11 @@ export const create = async (req, data) => {
   if (!clientId && !deal) throw new ApiError(400, 'Choose a client or a deal')
   const settings = await loadSettings(req.orgId)
   const template = await findTemplate(req.orgId, data.templateId ?? settings.templateId)
-  const validUntil = data.validUntil ?? addDays(todayIso(), settings.validityDays)
+  const today = await orgToday(req.orgId)
+  const validUntil = data.validUntil ?? addDays(today, settings.validityDays)
 
   const id = await prisma.$transaction(async (tx) => {
-    const number = await nextNumber(tx, req.orgId)
+    const number = await nextNumber(tx, req.orgId, Number(today.slice(0, 4)))
     const draft = {
       number,
       title: data.title,
@@ -401,7 +404,7 @@ export const create = async (req, data) => {
   })
   const p = await find(req, id)
   logActivity({ organizationId: req.orgId, actorId: req.user.id, action: 'created proposal', target: `${p.number} · ${p.title}` })
-  return detailOut(p)
+  return detailOut(p, today)
 }
 
 /** Edits the details and pricing of the latest version while it is a draft; rebuilds its document. */
@@ -493,6 +496,7 @@ export const remove = async (req, id) => {
 // ---------- Sending ----------
 
 const markVersionSent = async (p, sentAt) => {
+  const [today, settings] = await Promise.all([orgToday(p.organizationId), loadSettings(p.organizationId)])
   await prisma.$transaction([
     prisma.proposalVersion.update({ where: { id: p.versions[0].id }, data: { sentAt } }),
     prisma.proposal.update({
@@ -502,16 +506,16 @@ const markVersionSent = async (p, sentAt) => {
         status: p.status === 'viewed' && p.versions[0].sentAt ? 'viewed' : 'sent',
         sentAt,
         reminderSentAt: null,
-        validUntil: p.validUntil ?? toDbDate(addDays(todayIso(), (await loadSettings(p.organizationId)).validityDays)),
+        validUntil: p.validUntil ?? toDbDate(addDays(today, settings.validityDays)),
       },
     }),
   ])
   await dealProposalSent(p.organizationId, p.dealId)
 }
 
-const assertSendable = (p) => {
+const assertSendable = (p, today) => {
   if (p.status === 'accepted') throw new ApiError(409, 'This proposal was already accepted')
-  if (p.validUntil && isoDate(p.validUntil) < todayIso()) throw new ApiError(400, 'The valid-until date has passed. Revise the proposal and set a new date.')
+  if (p.validUntil && isoDate(p.validUntil) < today) throw new ApiError(400, 'The valid-until date has passed. Revise the proposal and set a new date.')
   const unfilled = p.versions[0].document.fields ?? []
   if (unfilled.length) throw new ApiError(400, `Fill in ${unfilled.map((f) => f.label).join(', ')} in the editor first`)
 }
@@ -519,7 +523,8 @@ const assertSendable = (p) => {
 /** Emails the latest version to the client: the PDF plus the link to view and accept online. */
 export const send = async (req, id, { to, cc, subject, message }) => {
   const p = await find(req, id)
-  assertSendable(p)
+  const today = await orgToday(req.orgId)
+  assertSendable(p, today)
   const document = await prisma.document.findUnique({ where: { id: p.versions[0].documentId } })
   const file = await renderFile(document, 'pdf')
   const filename = `${p.number}${p.version > 1 ? `-v${p.version}` : ''}.pdf`
@@ -536,7 +541,7 @@ export const send = async (req, id, { to, cc, subject, message }) => {
     number: p.number,
     title: p.title,
     total: num(p.value),
-    validUntil: longDate(isoDate(p.validUntil) ?? addDays(todayIso(), settings.validityDays)),
+    validUntil: longDate(isoDate(p.validUntil) ?? addDays(today, settings.validityDays)),
     message: body,
     link: publicLink(p.token),
     filename,
@@ -580,7 +585,8 @@ export const send = async (req, id, { to, cc, subject, message }) => {
 /** Sent some other way (WhatsApp, in person): starts tracking without an email. */
 export const markSent = async (req, id) => {
   const p = await find(req, id)
-  assertSendable(p)
+  const today = await orgToday(req.orgId)
+  assertSendable(p, today)
   if (p.versions[0].sentAt) throw new ApiError(409, 'This version is already marked as sent')
   await markVersionSent(p, new Date())
   return get(req, id)
@@ -701,7 +707,7 @@ export const publicView = async (token, { record }) => {
     number: p.number,
     title: p.title,
     version: v.version,
-    status: effectiveStatus(p),
+    status: effectiveStatus(p, await orgToday(p.organizationId)),
     recipientName: p.recipientName,
     company: p.client?.name ?? p.deal?.company ?? null,
     validUntil: isoDate(p.validUntil),
@@ -721,23 +727,23 @@ export const publicPdf = async (token) => {
   return { ...file, filename: `${p.number}${v.version > 1 ? `-v${v.version}` : ''}.pdf` }
 }
 
-const assertOpen = (p) => {
+const assertOpen = async (p) => {
   if (p.status === 'accepted') throw new ApiError(409, `This proposal was already accepted${p.acceptedName ? ` by ${p.acceptedName}` : ''}.`)
   if (p.status === 'declined') throw new ApiError(409, 'This proposal was declined. Ask for a revised proposal.')
-  if (effectiveStatus(p) === 'expired') throw new ApiError(409, 'This proposal has expired. Ask for a revised proposal.')
+  if (effectiveStatus(p, await orgToday(p.organizationId)) === 'expired') throw new ApiError(409, 'This proposal has expired. Ask for a revised proposal.')
   // A newer version is being prepared: the client answers what they were sent.
 }
 
 export const publicAccept = async (token, { name, email }, ip) => {
   const p = await findByToken(token)
-  assertOpen(p)
+  await assertOpen(p)
   await respond(p, { outcome: 'accepted', name, email, ip, viaLink: true, actorId: null })
   return publicView(token, { record: false })
 }
 
 export const publicDecline = async (token, { reason }) => {
   const p = await findByToken(token)
-  assertOpen(p)
+  await assertOpen(p)
   await respond(p, { outcome: 'declined', reason: reason ?? null, ip: null, viaLink: true, actorId: null })
   return publicView(token, { record: false })
 }
@@ -782,14 +788,16 @@ export const removeSection = async (req, id) => {
 // ---------- Expiry & reminders (hourly job) ----------
 
 export const runProposalJob = async (now = new Date()) => {
-  const today = now.toISOString().slice(0, 10)
   let expired = 0
   let reminded = 0
 
-  const lapsed = await prisma.proposal.findMany({
-    where: { status: { in: OPEN }, validUntil: { lt: toDbDate(today) } },
-    include: { client: include.client, deal: include.deal, owner: include.owner },
+  // The day ends at a different moment for each organization: fetch every one that could be over
+  // (time zones run at most a day ahead of UTC), then go by the organization's own date.
+  const maybeLapsed = await prisma.proposal.findMany({
+    where: { status: { in: OPEN }, validUntil: { lt: new Date(now.getTime() + 86400000) } },
+    include: { client: include.client, deal: include.deal, owner: include.owner, organization: { select: { timeZone: true } } },
   })
+  const lapsed = maybeLapsed.filter((p) => isoDate(p.validUntil) < dayIn(p.organization.timeZone, now))
   for (const p of lapsed) {
     const { count } = await prisma.proposal.updateMany({ where: { id: p.id, status: { in: OPEN } }, data: { status: 'expired' } })
     if (!count) continue

@@ -27,7 +27,7 @@ import {
   typingSchema,
 } from '../validations/connect.validation.js'
 
-// Zecro Connect, the organization's team chat. Every member can use it while it's turned on;
+// Zecroo Connect, the organization's team chat. Every member can use it while it's turned on;
 // connect.manage changes its settings (see connect.service.js for the rules).
 const router = Router()
 router.use(requireAuth)
@@ -40,7 +40,7 @@ router.get('/events', connect.events)
 router.get('/unread', connect.unread)
 router.get('/bootstrap', connect.bootstrap)
 
-// Settings → Integrations → Zecro Connect
+// Settings → Integrations → Zecroo Connect
 router.get('/settings', manage, connect.getSettings)
 router.put('/settings', manage, validate(settingsSchema), connect.updateSettings)
 

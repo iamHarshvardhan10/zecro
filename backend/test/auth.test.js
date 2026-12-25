@@ -103,7 +103,7 @@ test('forged, expired and session tokens can’t reset a password', async () => 
 
 test('a reset link is not a session, and a deactivated member can’t use one', async () => {
   const token = signResetToken(row)
-  assert.equal((await me(`zecro_token=${token}`)).status, 401)
+  assert.equal((await me(`zecroo_token=${token}`)).status, 401)
   row.isActive = false
   assert.equal((await call('POST', '/reset-password', { token, password: 'new-password1' })).status, 410)
 })

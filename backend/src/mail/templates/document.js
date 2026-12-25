@@ -1,7 +1,7 @@
 import { COLORS, escapeHtml, multiline } from './layout.js'
 
 // The email a document is sent with. It goes to the organization's clients, so it carries the
-// organization's name rather than the Zecro marketing layout: a plain card with the sender's message
+// organization's name rather than the Zecroo marketing layout: a plain card with the sender's message
 // and the list of attached files.
 
 const FONT = "Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"

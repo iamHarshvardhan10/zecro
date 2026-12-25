@@ -12,7 +12,7 @@ import { hashPassword } from './auth.service.js'
 
 // The platform admin panel (/admin): read-only monitoring of every organization.
 //
-// Account details and counts only. Nothing here may return what customers keep in Zecro: no salaries,
+// Account details and counts only. Nothing here may return what customers keep in Zecroo: no salaries,
 // amounts, clients, chats, documents, or titles of anything.
 
 const DAY_MS = 24 * 60 * 60 * 1000

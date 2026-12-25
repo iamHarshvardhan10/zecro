@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-// Must match COOKIE_NAME in the backend .env (default "zecro_token").
-const AUTH_COOKIE = "zecro_token";
+// Must match COOKIE_NAME in the backend .env (default "zecroo_token").
+const AUTH_COOKIE = "zecroo_token";
 
 /**
  * Optimistic check only: no cookie → send to login before rendering the dashboard.

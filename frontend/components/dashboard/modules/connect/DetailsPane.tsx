@@ -376,7 +376,7 @@ function PinsTab({ channelId }: { channelId: string }) {
         <li key={m.id}>
           <button type="button" onClick={() => ws.openMessage(m)} className="w-full rounded-lg border border-border p-3 text-left hover:bg-surface">
             <p className="mb-1 text-xs text-ink-muted">
-              <b className="text-ink">{m.user?.name ?? "Zecro"}</b> · {shortWhen(m.createdAt)}
+              <b className="text-ink">{m.user?.name ?? "Zecroo"}</b> · {shortWhen(m.createdAt)}
             </p>
             <div className="line-clamp-4">
               <MessageBody body={m.body || (m.attachments.length ? `📎 ${m.attachments.map((a) => a.name).join(", ")}` : "")} users={ws.users} meId={ws.meId} />

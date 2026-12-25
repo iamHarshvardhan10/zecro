@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import env from '../config/env.js'
 import redis, { isRedisReady } from '../libs/redis.js'
 
-// Live events for Zecro Meet, over Server-Sent Events: one stream per person in a meeting (members
+// Live events for Zecroo Meet, over Server-Sent Events: one stream per person in a meeting (members
 // and guests alike; a guest has no account, so the stream is opened with the visit's id and secret).
 //
 // The browsers connect to each other directly (WebRTC); this only relays what they need to find

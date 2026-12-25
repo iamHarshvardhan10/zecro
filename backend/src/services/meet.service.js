@@ -11,7 +11,7 @@ import { closeVisit, markAdmitted, send, setGoneHandler } from './meetRealtime.j
 import { appendChunk, recordingFile, removeRecording } from './meetStorage.js'
 import { notify } from './notification.service.js'
 
-// Zecro Meet (see the Meeting model).
+// Zecroo Meet (see the Meeting model).
 //
 // Who can do what:
 //   every member      starts and schedules meetings; sees the meetings they host, created, were
@@ -308,7 +308,7 @@ const emailInvitees = async (req, meeting, invitees, { updated = false } = {}) =
             icalEvent: {
               method: 'REQUEST',
               filename: 'invite.ics',
-              // No "Open in Zecro" link and the organization as the product: guests only see the meeting.
+              // No "Open in Zecroo" link and the organization as the product: guests only see the meeting.
               content: buildIcs(icsEvent(meeting, updated ? Math.floor(Date.now() / 1000) : 0), { method: 'REQUEST', organizerEmail: host?.email, attendeeEmail: inv.email, productName: req.org.name }),
             },
           }

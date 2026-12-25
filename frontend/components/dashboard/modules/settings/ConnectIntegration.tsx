@@ -33,7 +33,7 @@ const EVENT_LABELS: Record<ConnectAppEvent, { label: string; hint: string }> = {
   member_joined: { label: "New teammate", hint: "Someone accepts their invitation" },
 };
 
-/** Settings → Integrations: Zecro Connect, the organization's own team chat. */
+/** Settings → Integrations: Zecroo Connect, the organization's own team chat. */
 export function ConnectIntegration() {
   const canManage = usePermission("connect.manage");
   const [settings, setSettings] = useState<ConnectSettings | null>(null);
@@ -68,8 +68,8 @@ export function ConnectIntegration() {
 
   return (
     <SectionCard
-      title="Zecro Connect"
-      description="Your team's own chat, built into Zecro. No outside app or extra account needed."
+      title="Zecroo Connect"
+      description="Your team's own chat, built into Zecroo. No outside app or extra account needed."
       action={
         enabled ? (
           <Link href="/dashboard/connect" className={buttonVariants({ size: "sm", className: "rounded-full" })}>
@@ -103,7 +103,7 @@ export function ConnectIntegration() {
             <div className="divide-y divide-border">
               <Row
                 id="connect-enabled"
-                label="Turn on Zecro Connect"
+                label="Turn on Zecroo Connect"
                 hint={
                   settings.enabled
                     ? `${settings.stats.channels} channels · ${settings.stats.messages.toLocaleString("en-IN")} messages so far`
@@ -128,7 +128,7 @@ export function ConnectIntegration() {
                 <p className="flex items-center gap-1.5 text-sm font-medium text-ink">
                   <FileText className="size-4" aria-hidden /> App updates
                 </p>
-                <p className="text-xs text-ink-muted">Zecro posts what happens in your other modules to a channel, so the team sees it as it happens.</p>
+                <p className="text-xs text-ink-muted">Zecroo posts what happens in your other modules to a channel, so the team sees it as it happens.</p>
               </div>
               <label className="block space-y-1 text-xs text-ink-muted">
                 Post updates to

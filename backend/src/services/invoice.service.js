@@ -56,24 +56,59 @@ const DEFAULTS = {
 }
 const SETTING_KEYS = Object.keys(DEFAULTS).filter((k) => !['numberFy', 'cnNumberFy'].includes(k))
 
-export const loadSettings = async (organizationId) => {
-  const row = await prisma.invoiceSettings.findUnique({ where: { organizationId } })
-  return Object.fromEntries(SETTING_KEYS.map((k) => [k, row ? row[k] : DEFAULTS[k]]))
-}
+const settingsOut = (row) => Object.fromEntries(SETTING_KEYS.map((k) => [k, row ? row[k] : DEFAULTS[k]]))
+export const loadSettings = async (organizationId) => settingsOut(await prisma.invoiceSettings.findUnique({ where: { organizationId } }))
 
 export const getSettings = async (req) => {
-  const [s, org] = await Promise.all([loadSettings(req.orgId), prisma.organization.findUnique({ where: { id: req.orgId } })])
-  return { ...s, organization: { name: org.name, address: org.address, phone: org.phone }, ready: !!(s.state && (s.legalName || org.name)) }
+  const [row, today, org] = await Promise.all([
+    prisma.invoiceSettings.findUnique({ where: { organizationId: req.orgId } }),
+    orgToday(req.orgId),
+    prisma.organization.findUnique({ where: { id: req.orgId } }),
+  ])
+  const s = settingsOut(row)
+  const fy = financialYear(today)
+  const [nextNumber, cnNextNumber] = await Promise.all(['inv', 'cn'].map((kind) => upcoming(prisma, req.orgId, kind, fy, row)))
+  return { ...s, nextNumber, cnNextNumber, financialYear: fy, organization: { name: org.name, address: org.address, phone: org.phone }, ready: !!(s.state && (s.legalName || org.name)) }
 }
 
-export const updateSettings = async (req, data) => {
+export const updateSettings = async (req, { nextNumber: invNext, cnNextNumber: cnNext, ...data }) => {
   if (data.templateId && !(await prisma.documentTemplate.findFirst({ where: { id: data.templateId, organizationId: req.orgId } }))) {
     throw new ApiError(400, 'That template no longer exists')
   }
   if (data.gstin && !data.state) data.state = stateFromGstin(data.gstin) ?? undefined
-  await prisma.invoiceSettings.upsert({ where: { organizationId: req.orgId }, create: { ...DEFAULTS, ...data, organizationId: req.orgId }, update: data })
+  const fy = financialYear(await orgToday(req.orgId))
+  await prisma.$transaction(async (tx) => {
+    await lockSettings(tx, req.orgId)
+    // Where to carry on from, for a business that already gave out numbers this year somewhere else.
+    for (const [kind, next] of [['inv', invNext], ['cn', cnNext]]) {
+      if (next === undefined) continue
+      const last = await lastGiven(tx, req.orgId, kind, fy)
+      if (next <= last) throw new ApiError(400, `${kind === 'cn' ? 'Credit note' : 'Invoice'} number ${last} is already used this year. The next one must be ${last + 1} or more.`)
+      Object.assign(data, { [COUNTERS[kind].next]: next, [COUNTERS[kind].fy]: fy })
+    }
+    await tx.invoiceSettings.update({ where: { organizationId: req.orgId }, data })
+  })
   return getSettings(req)
 }
+
+const COUNTERS = { inv: { next: 'nextNumber', fy: 'numberFy', prefix: 'prefix' }, cn: { next: 'cnNextNumber', fy: 'cnNumberFy', prefix: 'cnPrefix' } }
+
+/** The settings row (made if missing), locked until the transaction ends so two numbers can't clash. */
+const lockSettings = async (tx, organizationId) => {
+  await tx.invoiceSettings.upsert({ where: { organizationId }, create: { ...DEFAULTS, organizationId }, update: {} })
+  await tx.$queryRaw`SELECT id FROM "InvoiceSettings" WHERE "organizationId" = ${organizationId} FOR UPDATE`
+  return tx.invoiceSettings.findUnique({ where: { organizationId } })
+}
+
+/** The highest number given in a financial year, 0 if none. */
+const lastGiven = async (db, organizationId, kind, fy) => {
+  const used = await (kind === 'cn' ? db.creditNote : db.invoice).findMany({ where: { organizationId, number: { contains: `${fy}/` } }, select: { number: true } })
+  return used.reduce((max, u) => Math.max(max, Number(new RegExp(`${fy}/(\\d+)$`).exec(u.number)?.[1] ?? 0)), 0)
+}
+
+/** The number a financial year is up to. The settings only count the latest year used. */
+const upcoming = async (db, organizationId, kind, fy, settings) =>
+  settings?.[COUNTERS[kind].fy] === fy ? settings[COUNTERS[kind].next] : (await lastGiven(db, organizationId, kind, fy)) + 1
 
 /**
  * The next number in a financial year (INV/2026-27/0001), inside a transaction.
@@ -84,21 +119,11 @@ export const updateSettings = async (req, data) => {
  */
 const nextNumber = async (tx, organizationId, kind, dateIso) => {
   const fy = financialYear(dateIso)
-  await tx.invoiceSettings.upsert({ where: { organizationId }, create: { ...DEFAULTS, organizationId }, update: {} })
-  await tx.$queryRaw`SELECT id FROM "InvoiceSettings" WHERE "organizationId" = ${organizationId} FOR UPDATE`
-  const s = await tx.invoiceSettings.findUnique({ where: { organizationId } })
-  const [nKey, fyKey, prefix] = kind === 'cn' ? ['cnNextNumber', 'cnNumberFy', s.cnPrefix] : ['nextNumber', 'numberFy', s.prefix]
-  let n = s[nKey]
-  if (s[fyKey] !== fy) {
-    const used = await (kind === 'cn' ? tx.creditNote : tx.invoice).findMany({
-      where: { organizationId, number: { contains: `${fy}/` } },
-      select: { number: true },
-    })
-    const given = used.map((u) => Number(new RegExp(`${fy}/(\\d+)$`).exec(u.number)?.[1] ?? 0))
-    n = given.reduce((max, g) => Math.max(max, g), 0) + 1
-  }
-  if (!s[fyKey] || fy >= s[fyKey]) await tx.invoiceSettings.update({ where: { organizationId }, data: { [nKey]: n + 1, [fyKey]: fy } })
-  return `${prefix}${fy}/${String(n).padStart(4, '0')}`
+  const s = await lockSettings(tx, organizationId)
+  const key = COUNTERS[kind]
+  const n = await upcoming(tx, organizationId, kind, fy, s)
+  if (!s[key.fy] || fy >= s[key.fy]) await tx.invoiceSettings.update({ where: { organizationId }, data: { [key.next]: n + 1, [key.fy]: fy } })
+  return `${s[key.prefix]}${fy}/${String(n).padStart(4, '0')}`
 }
 
 // ---------- Parties ----------

@@ -122,6 +122,8 @@ export const recurringCreateSchema = z
 export const recurringUpdateSchema = z.object(recurringFields).partial()
 
 const optionalPattern = (re, msg) => z.string().trim().toUpperCase().regex(re, msg).nullish().or(z.literal('').transform(() => null))
+const startNumber = z.coerce.number('Enter a whole number').int('Enter a whole number').min(1, 'Numbers start at 1').max(999999, 'Enter a number up to 999999')
+
 export const settingsSchema = z
   .object({
     legalName: optionalText(200),
@@ -144,6 +146,8 @@ export const settingsSchema = z
       .or(z.literal('').transform(() => null)),
     prefix: z.string().trim().min(1).max(10),
     cnPrefix: z.string().trim().min(1).max(10),
+    nextNumber: startNumber,
+    cnNextNumber: startNumber,
     dueDays: z.coerce.number().int().min(0).max(365),
     terms: optionalText(3000),
     notes: optionalText(2000),

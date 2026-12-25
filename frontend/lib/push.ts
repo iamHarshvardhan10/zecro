@@ -3,7 +3,7 @@ import { api } from "@/lib/api";
 // Browser side of Web Push: whether this browser can do it, turning it on and off here.
 // The service worker is public/sw.js.
 
-const OFF_KEY = "zecro.notifications.off"; // turned off in this browser, though the permission is still there
+const OFF_KEY = "zecroo.notifications.off"; // turned off in this browser, though the permission is still there
 
 export type PushSupport =
   | "ok"

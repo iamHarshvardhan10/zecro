@@ -10,7 +10,7 @@ export function IosInstallSteps() {
       <li>
         Choose “Add to Home Screen” <SquarePlus className="inline size-3.5 align-text-bottom" aria-hidden />
       </li>
-      <li>Open Zecro from the new icon, sign in and tap “Turn on”</li>
+      <li>Open Zecroo from the new icon, sign in and tap “Turn on”</li>
     </ol>
   );
 }

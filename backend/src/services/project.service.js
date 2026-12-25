@@ -1,6 +1,7 @@
 import prisma from '../libs/prisma.js'
 import ApiError from '../utils/ApiError.js'
 import { logActivity } from './activity.service.js'
+import { orgToday } from './hr.service.js'
 
 // Projects.
 //
@@ -18,7 +19,6 @@ const MANAGE = 'projects.manage'
 
 const toDbDate = (iso) => (iso ? new Date(`${iso}T00:00:00Z`) : null)
 const isoDate = (d) => (d ? d.toISOString().slice(0, 10) : null)
-const todayIso = () => new Date().toISOString().slice(0, 10)
 const person = (u) => (u ? { id: u.id, name: u.name } : null)
 
 const include = {
@@ -28,7 +28,7 @@ const include = {
   deal: { select: { id: true, title: true } },
 }
 
-const serialize = (p, tasks = { total: 0, done: 0 }) => ({
+const serialize = (p, today, tasks = { total: 0, done: 0 }) => ({
   id: p.id,
   name: p.name,
   description: p.description,
@@ -42,7 +42,7 @@ const serialize = (p, tasks = { total: 0, done: 0 }) => ({
   startDate: isoDate(p.startDate),
   dueDate: isoDate(p.dueDate),
   accent: p.accent,
-  isOverdue: !!p.dueDate && p.status !== 'completed' && isoDate(p.dueDate) < todayIso(),
+  isOverdue: !!p.dueDate && p.status !== 'completed' && isoDate(p.dueDate) < today,
   tasks,
   updatedAt: p.updatedAt,
 })
@@ -81,7 +81,8 @@ const suggestions = async (organizationId) => {
 
 /** All projects, newest activity first, with the department suggestions. */
 export const list = async (req) => {
-  const [projects, hints] = await Promise.all([
+  const [today, projects, hints] = await Promise.all([
+    orgToday(req.orgId),
     prisma.project.findMany({ where: { organizationId: req.orgId }, include, orderBy: { updatedAt: 'desc' } }),
     suggestions(req.orgId),
   ])
@@ -90,7 +91,7 @@ export const list = async (req) => {
     projects.map((p) => p.id),
   )
   return {
-    projects: projects.map((p) => serialize(p, counts.get(p.id))),
+    projects: projects.map((p) => serialize(p, today, counts.get(p.id))),
     ...hints,
     canManage: req.permissions.has(MANAGE),
   }
@@ -172,7 +173,10 @@ const findProject = async (req, id) => {
   return project
 }
 
-const withCounts = async (req, project) => serialize(project, (await taskCounts(req.orgId, [project.id])).get(project.id))
+const withCounts = async (req, project) => {
+  const [today, counts] = await Promise.all([orgToday(req.orgId), taskCounts(req.orgId, [project.id])])
+  return serialize(project, today, counts.get(project.id))
+}
 
 export const create = async (req, input) => {
   const { teamIds, ...data } = await toData(req, input)

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { IosInstallSteps } from "./IosInstallSteps";
 import { useNotifications } from "./NotificationsProvider";
 
-const DISMISSED_KEY = "zecro.notifications.prompt-dismissed";
+const DISMISSED_KEY = "zecroo.notifications.prompt-dismissed";
 
 /** Offers notifications once per browser, until they're on or the member says not now. */
 export function NotificationPrompt() {
@@ -38,7 +38,7 @@ export function NotificationPrompt() {
     <section aria-label="Turn on notifications" className="mx-4 mt-4 flex items-start gap-3 rounded-2xl bg-brand-purple-soft p-4 sm:mx-6">
       <BellRing className="mt-0.5 size-5 shrink-0 text-ink" aria-hidden />
       <div className="min-w-0 flex-1 text-sm text-ink">
-        <p>Get told about messages, meetings and tasks, even when Zecro is closed.</p>
+        <p>Get told about messages, meetings and tasks, even when Zecroo is closed.</p>
         {device === "ios-install" && (
           <div className="mt-2 text-ink-muted">
             <IosInstallSteps />
