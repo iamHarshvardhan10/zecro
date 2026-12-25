@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer'
 import env from '../config/env.js'
+import { recordError } from '../services/systemError.service.js'
 
 export const isMailConfigured = Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS)
 
@@ -44,6 +45,7 @@ export const sendMail = async ({ to, cc, subject, html, text, replyTo, icalEvent
     return true
   } catch (err) {
     console.error(`[mail] Failed to send "${subject}" to ${to}:`, err.message)
+    recordError('email', 'SMTP', err)
     return false
   }
 }

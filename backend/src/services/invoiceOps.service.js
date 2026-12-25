@@ -23,6 +23,7 @@ import {
   toDbDate,
 } from './invoice.service.js'
 import { money } from './payrollCalc.js'
+import { recordError } from './systemError.service.js'
 
 // Invoices in bulk, client statements, recurring invoices and the daily job (recurring + reminders).
 
@@ -370,6 +371,7 @@ const runSchedule = async (r, today, actor) => {
       await sendOne(actor, inv.id)
     } catch (err) {
       console.error(`[invoices] recurring ${r.id}: couldn’t send ${inv.id}:`, err.message)
+      recordError('job', 'recurring invoice: sending', err)
     }
   }
   return inv.id
@@ -455,6 +457,7 @@ export const runInvoiceJob = async (now = new Date()) => {
       if (await runSchedule(r, today, actor)) created++
     } catch (err) {
       console.error(`[invoices] recurring ${r.id} failed, will try again:`, err.message)
+      recordError('job', 'recurring invoice', err)
     }
   }
 
@@ -470,6 +473,7 @@ export const runInvoiceJob = async (now = new Date()) => {
       if (await sendReminder(inv, context)) reminded++
     } catch (err) {
       console.error(`[invoices] reminder for ${inv.id} failed:`, err.message)
+      recordError('job', 'overdue reminder', err)
     }
   }
   return { created, reminded }

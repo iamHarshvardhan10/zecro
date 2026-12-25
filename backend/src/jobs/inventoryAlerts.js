@@ -1,4 +1,5 @@
 import { runExpiryAlerts } from '../services/inventoryAlerts.js'
+import { recordError } from '../services/systemError.service.js'
 
 // Checks for batches about to expire once an hour (and shortly after start-up). Each batch is
 // emailed once (InventoryAlertLog), so running it often or on several servers is safe.
@@ -15,6 +16,7 @@ export const startInventoryAlertJob = () => {
       if (sent) console.log(`[inventory] emailed ${sent} expiring batch${sent === 1 ? '' : 'es'}`)
     } catch (err) {
       console.error('[inventory] expiry check failed:', err.message)
+      recordError('job', 'inventory alerts', err)
     } finally {
       running = false
     }

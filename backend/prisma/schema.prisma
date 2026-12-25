@@ -2464,3 +2464,54 @@ model MeetingRecording {
   @@index([meetingId])
   @@index([startedById])
 }
+
+// ---------- Platform admin (/admin) ----------
+// Zecro's own staff, above all organizations. Separate from User on purpose: no organization account
+// can ever be given access. Accounts are made on the server only: npm run admin:create
+
+model PlatformAdmin {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  name         String
+  password     String // bcrypt hash
+  totpSecret   String // authenticator app key, encrypted (utils/totp.js)
+  totpLastStep Int? // the last code used, so each one works once
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  logs PlatformAdminLog[]
+}
+
+// Every sign-in, failed sign-in and organization opened.
+model PlatformAdminLog {
+  id             String   @id @default(uuid())
+  adminId        String
+  action         String // signed_in | sign_in_failed | opened_organization
+  organizationId String? // no relation: the entry outlives the organization
+  target         String? // the organization's name at the time
+  ip             String?
+  createdAt      DateTime @default(now())
+
+  admin PlatformAdmin @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([adminId])
+}
+
+// Failures of the server, jobs and emails, one row per kind of failure. Never the message or any
+// data: those can hold customers' names and amounts (they're in the server console).
+model SystemError {
+  id          String   @id @default(uuid())
+  fingerprint String   @unique
+  kind        String // server | job | email
+  source      String // "GET /api/invoices/:id", "invoices"
+  error       String // "TypeError", "EAUTH 535"
+  location    String? // "src/services/invoice.service.js:120"
+  count       Int      @default(1)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  @@index([lastSeenAt])
+}

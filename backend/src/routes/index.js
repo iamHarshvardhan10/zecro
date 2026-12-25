@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { redisStatus } from '../libs/redis.js'
+import adminRoutes from './admin.routes.js'
 import authRoutes from './auth.routes.js'
 import planRoutes from './plan.routes.js'
 import organizationRoutes from './organization.routes.js'
@@ -35,6 +36,7 @@ router.get('/health', (req, res) => {
 })
 
 router.use('/auth', authRoutes)
+router.use('/admin', adminRoutes) // Zecro's own staff, not members
 router.use('/overview', overviewRoutes)
 router.use('/search', searchRoutes)
 router.use('/finance', financeRoutes)

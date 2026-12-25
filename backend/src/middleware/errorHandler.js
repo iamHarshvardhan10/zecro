@@ -1,4 +1,5 @@
 import { ZodError } from 'zod'
+import { recordError } from '../services/systemError.service.js'
 
 // Express 5 forwards rejected promises from async handlers here automatically.
 // eslint-disable-next-line no-unused-vars
@@ -21,7 +22,11 @@ const errorHandler = (err, req, res, next) => {
   }
 
   const status = err.status || err.statusCode || 500
-  if (status >= 500) console.error(err)
+  if (status >= 500) {
+    console.error(err)
+    // The route's pattern ("/api/invoices/:id"), not the address: that can hold ids and private tokens.
+    recordError('server', `${req.method} ${req.route ? req.baseUrl + req.route.path : '(no route)'}`, err)
+  }
   res.status(status).json({
     message: status >= 500 ? 'Internal server error' : err.message,
     ...(err.details && status < 500 ? { details: err.details } : {}),

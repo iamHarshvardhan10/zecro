@@ -4,6 +4,7 @@ import { scheduleReminderEmail } from '../mail/templates/schedule.js'
 import { scheduleUrl } from '../services/schedule.service.js'
 import { MAX_REMINDER_MINUTES } from '../validations/schedule.validation.js'
 import { occurrenceStarts } from '../utils/recurrence.js'
+import { recordError } from '../services/systemError.service.js'
 
 // Sends schedule reminder emails.
 //
@@ -95,6 +96,7 @@ export const startEventReminderJob = () => {
       }
     } catch (err) {
       console.error('[reminders] run failed:', err.message)
+      recordError('job', 'schedule reminders', err)
     } finally {
       running = false
     }

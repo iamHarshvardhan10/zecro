@@ -7,6 +7,7 @@ import { weeklyOffOf } from '../services/payroll.service.js'
 import { isWorkingDay } from '../services/payrollCalc.js'
 import { occurrenceStarts, zonedParts } from '../utils/recurrence.js'
 import { MAX_REMINDER_MINUTES } from '../validations/schedule.validation.js'
+import { recordError } from '../services/systemError.service.js'
 
 // Time-based notifications, checked every minute:
 //   - Zecro meetings: 10 minutes before and at the start (host and invited members);
@@ -233,6 +234,7 @@ export const runNotifications = async (now = new Date()) => {
       await run(now)
     } catch (err) {
       console.error(`[notifications] ${name} failed:`, err.message)
+      recordError('job', `notifications: ${name}`, err)
     }
   }
 }
@@ -252,6 +254,7 @@ export const startNotificationJob = () => {
       }
     } catch (err) {
       console.error('[notifications] run failed:', err.message)
+      recordError('job', 'notifications', err)
     } finally {
       running = false
     }

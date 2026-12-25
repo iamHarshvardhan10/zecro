@@ -195,7 +195,7 @@ export const COUNTS_CHANGED = "zecro:counts-changed";
 type ErrorBody = { message?: string; errors?: { field: string; message: string }[] };
 
 /** Calls the backend through the Next.js /api rewrite (same origin, cookie sent automatically). */
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {

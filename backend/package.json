@@ -13,6 +13,7 @@
     "prisma:studio": "prisma studio",
     "db:seed": "prisma db seed",
     "push:keys": "node scripts/push-keys.js",
+    "admin:create": "node scripts/create-admin.js",
     "cache:clear": "node scripts/clear-cache.js",
     "postinstall": "prisma generate"
   },

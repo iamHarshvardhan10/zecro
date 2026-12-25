@@ -1,4 +1,5 @@
 import { runProposalJob } from '../services/proposal.service.js'
+import { recordError } from '../services/systemError.service.js'
 
 // Hourly: proposals past their valid-until date become expired, and owners are reminded (email plus a
 // CRM follow-up) when a client hasn't answered after the organization's reminder days. Each proposal
@@ -16,6 +17,7 @@ export const startProposalJob = () => {
       if (expired || reminded) console.log(`[proposals] ${expired} expired, ${reminded} reminder${reminded === 1 ? '' : 's'} sent`)
     } catch (err) {
       console.error('[proposals] job failed:', err.message)
+      recordError('job', 'proposals', err)
     } finally {
       running = false
     }

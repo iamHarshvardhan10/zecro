@@ -33,7 +33,7 @@ export const authLimiter = rateLimit({
 
 // Password guessing. Only failed logins count. Use after validate(), which normalizes the email.
 const loginMessage = { message: 'Too many failed logins, please try again in a few minutes or reset your password' }
-export const loginLimiters = [
+const makeLoginLimiters = () => [
   // One account being guessed.
   rateLimit({
     ...common,
@@ -53,6 +53,9 @@ export const loginLimiters = [
     message: loginMessage,
   }),
 ]
+
+export const loginLimiters = makeLoginLimiters()
+export const adminLoginLimiters = makeLoginLimiters() // counted apart from members' logins
 
 // Reset emails to one address, whether or not it has an account. Use after validate().
 export const resetEmailLimiter = rateLimit({
