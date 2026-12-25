@@ -23,9 +23,7 @@ import { useConnect } from "@/components/dashboard/modules/connect/ConnectProvid
 import { DASHBOARD_NAV, DASHBOARD_ROOT } from "@/constants/dashboard/navigation";
 import { SITE } from "@/constants/site";
 import { usePermission, useSession } from "@/hooks/useSession";
-import { useAppSelector } from "@/redux/hooks";
-import { selectInvoices } from "@/redux/slices/financeSlice";
-import { selectTasks } from "@/redux/slices/tasksSlice";
+import { useSidebarCounts } from "@/hooks/useSidebarCounts";
 
 /** The overview route must match exactly; module routes match their sub-pages too. */
 function isActiveRoute(pathname: string, href: string) {
@@ -40,18 +38,20 @@ export function AppSidebar() {
   const showUpgrade = canManageBilling && organization.plan.code === "free";
 
   // Live counters shown next to menu items.
-  const openTasks = useAppSelector(selectTasks).filter((task) => task.status !== "done").length;
-  const overdueInvoices = useAppSelector(selectInvoices).filter(
-    (invoice) => invoice.status === "overdue",
-  ).length;
+  const counts = useSidebarCounts();
 
   // Zecro Connect: mentions and DMs first, else unread messages (muted channels excluded).
   const connect = useConnect().unread;
 
   const badges: Record<string, number> = {
     "/dashboard/connect": connect.enabled ? connect.mentions || connect.unread : 0,
-    "/dashboard/tasks": openTasks,
-    "/dashboard/invoices": overdueInvoices,
+    "/dashboard/tasks": counts.tasks,
+    "/dashboard/invoices": counts.invoices,
+  };
+
+  const badgeTitles: Record<string, string> = {
+    "/dashboard/tasks": "Your open tasks",
+    "/dashboard/invoices": "Overdue invoices",
   };
 
   return (
@@ -91,7 +91,7 @@ export function AppSidebar() {
                         <item.icon />
                         <span>{item.title}</span>
                       </SidebarMenuButton>
-                      {count ? <SidebarMenuBadge>{count}</SidebarMenuBadge> : null}
+                      {count ? <SidebarMenuBadge title={badgeTitles[item.href]}>{count}</SidebarMenuBadge> : null}
                     </SidebarMenuItem>
                   );
                 })}

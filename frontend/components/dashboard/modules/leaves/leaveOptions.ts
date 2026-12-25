@@ -43,7 +43,7 @@ export const WORK_WEEK_LABEL: Record<WeeklyOff, string> = {
   sun_odd_sat: "Mon–Sat, except the 1st & 3rd Saturdays",
 };
 
-/** Whether a day is worked under a weekly off — the same rule as the server's payrollCalc.isWorkingDay. */
+/** Whether a day is worked under a weekly off (holidays aside) — the same rule as the server's payrollCalc.isWorkingDay. */
 function isWorkingDay(d: Date, weeklyOff: WeeklyOff) {
   const dow = d.getUTCDay();
   if (dow === 0) return false;
@@ -55,12 +55,12 @@ function isWorkingDay(d: Date, weeklyOff: WeeklyOff) {
   return false;
 }
 
-/** Working days from `from` to `to`, both included, under the member's weekly off — as the server counts them. */
-export function countWorkingDays(from: string, to: string, weeklyOff: WeeklyOff = "sat_sun") {
+/** Working days from `from` to `to`, both included, under the member's weekly off and without holidays — as the server counts them. */
+export function countWorkingDays(from: string, to: string, weeklyOff: WeeklyOff = "sat_sun", holidays: string[] = []) {
   if (!from || !to || to < from) return 0;
   let count = 0;
   for (let d = new Date(`${from}T00:00:00Z`); d <= new Date(`${to}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) {
-    if (isWorkingDay(d, weeklyOff)) count += 1;
+    if (isWorkingDay(d, weeklyOff) && !holidays.includes(d.toISOString().slice(0, 10))) count += 1;
   }
   return count;
 }

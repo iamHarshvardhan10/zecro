@@ -4,6 +4,7 @@ import { balanceOf as invoiceBalance, round2 } from './invoiceCalc.js'
 import * as finance from './finance.service.js'
 import { financialYear, invoiceValue, ledger, monthlyRows, monthsBetween, periodTotals } from './financeReports.service.js'
 import * as inventory from './inventory.service.js'
+import { holidaysBetween } from './holiday.service.js'
 import { DEFAULT_SETTINGS, isWorkingDay } from './payrollCalc.js'
 
 // The Reports page: what happened over a period, worked out from the real records of every module.
@@ -555,10 +556,10 @@ const headcount = (users, p) => {
   }
 }
 
-/** Per person: working days, approved leave and days checked in. Weekly offs as set in Payroll. */
+/** Per person: working days, approved leave and days checked in. Weekly offs as set in Payroll; holidays don't count. */
 const loadDays = async (req, p, users) => {
   const base = { organizationId: req.orgId }
-  const [leaves, records, first, own, rules] = await Promise.all([
+  const [leaves, records, first, own, rules, holidays] = await Promise.all([
     prisma.leaveRequest.findMany({
       where: { ...base, status: 'approved', from: { lte: toDbDate(p.to) }, to: { gte: toDbDate(p.from) } },
       select: { userId: true, type: true, duration: true, from: true, to: true },
@@ -567,6 +568,7 @@ const loadDays = async (req, p, users) => {
     prisma.attendanceRecord.findFirst({ where: base, orderBy: { date: 'asc' }, select: { date: true } }),
     prisma.employeeSalary.findMany({ where: base, select: { userId: true, weeklyOff: true } }),
     prisma.payrollSettings.findUnique({ where: { organizationId: req.orgId }, select: { weeklyOff: true } }),
+    holidaysBetween(req.orgId, p.from, p.to),
   ])
   const days = Array.from({ length: daysBetween(p.from, p.to) + 1 }, (_, i) => {
     const iso = addDays(p.from, i)
@@ -588,7 +590,7 @@ const loadDays = async (req, p, users) => {
       row.complete += 1
     }
     for (const day of days) {
-      if (day.iso < u.joined || (u.left && day.iso > u.left) || !isWorkingDay(day, weeklyOff)) continue
+      if (day.iso < u.joined || (u.left && day.iso > u.left) || !isWorkingDay(day, weeklyOff, holidays)) continue
       let away = 0
       for (const l of mine) {
         if (l.from > day.iso || l.to < day.iso) continue

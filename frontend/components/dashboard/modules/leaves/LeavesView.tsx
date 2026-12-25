@@ -15,11 +15,12 @@ import { api } from "@/lib/api";
 import type { LeaveRequest, LeaveRequestStatus, MemberAllowance, MyLeaves } from "@/types/leaves";
 
 import { ApplyLeaveDialog } from "./ApplyLeaveDialog";
+import { HolidaysTab } from "./HolidaysTab";
 import { LeaveAllowances } from "./LeaveAllowances";
 import { LeaveRequestList } from "./LeaveRequestList";
 import { LEAVE_STATUS_META, formatDays } from "./leaveOptions";
 
-type Tab = "mine" | "team" | "allowances";
+type Tab = "mine" | "team" | "allowances" | "holidays";
 type StatusFilter = LeaveRequestStatus | "all";
 
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : "Something went wrong");
@@ -160,19 +161,33 @@ export function LeavesView() {
       )}
       {notice && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
 
-      {canView && (
+      {mine && (
         <FilterTabs<Tab>
           value={tab}
           onChange={setTab}
           options={[
             { value: "mine", label: "My leaves" },
-            { value: "team", label: pendingCount ? `Team requests (${pendingCount})` : "Team requests" },
-            { value: "allowances", label: "Allowances" },
+            ...(canView
+              ? ([
+                  { value: "team", label: pendingCount ? `Team requests (${pendingCount})` : "Team requests" },
+                  { value: "allowances", label: "Allowances" },
+                ] as const)
+              : []),
+            { value: "holidays", label: "Holidays" },
           ]}
         />
       )}
 
-      {tab === "mine" || !canView ? (
+      {tab === "holidays" ? (
+        <HolidaysTab
+          key={year}
+          year={year}
+          onChanged={(message) => {
+            setNotice(message);
+            afterChange();
+          }}
+        />
+      ) : tab === "mine" || !canView ? (
         <SectionCard title="My leaves" description={`Your requests in ${year}`}>
           {mine ? (
             <LeaveRequestList
@@ -242,6 +257,7 @@ export function LeavesView() {
           onOpenChange={setApplying}
           balance={balance}
           weeklyOff={mine?.weeklyOff ?? "sat_sun"}
+          holidays={mine?.holidays ?? []}
           onApplied={(result) => {
             setNotice(
               result.emailed

@@ -254,6 +254,7 @@ model Organization {
   employeeLetters    EmployeeLetter[]
   leaveRequests      LeaveRequest[]
   leaveAllowances    LeaveAllowance[]
+  holidays           Holiday[]
   activities         Activity[]
   notifications      Notification[]
   discussionDays     DiscussionDay[]
@@ -1109,7 +1110,7 @@ model DocumentEmail {
 //   + absences (working day with no check-in and no approved leave, if countAbsences)
 //   + short days (checked in but worked under halfDayHours = 0.5)
 //   + calendar days before the member joined. One day costs monthly gross ÷ 30.
-// Weekly offs (weeklyOff) are paid and never count, except under the sandwich rule.
+// Weekly offs (weeklyOff) and holidays (Holiday) are paid and never count, except under the sandwich rule.
 model PayrollSettings {
   id             String      @id @default(uuid())
   organizationId String      @unique
@@ -1120,7 +1121,7 @@ model PayrollSettings {
   // "sat_sun" (Mon–Fri week), "sun" (6-day week), "sun_alt_sat" (Sundays + 2nd and 4th Saturdays)
   // or "sun_odd_sat" (Sundays + 1st and 3rd Saturdays). A member's own rule (EmployeeSalary) wins.
   weeklyOff      String      @default("sat_sun")
-  // Weekly offs between two full days of loss of pay are deducted too.
+  // Weekly offs and holidays between two full days of loss of pay are deducted too.
   sandwichRule   Boolean     @default(false)
   templateId     String? // salary slip design (a DocumentTemplate)
   createdAt      DateTime    @default(now())
@@ -1953,8 +1954,8 @@ model EmployeeLetter {
   @@index([createdById])
 }
 
-// Leave a member asks for. Days are working days (Mon–Fri) between from and to, or 0.5 for a
-// half day. Approved requests are deducted from the year's allowance; pending ones hold days back
+// Leave a member asks for. Days are the member's working days between from and to (no weekly offs or
+// holidays), or 0.5 for a half day. Approved requests are deducted from the year's allowance; pending ones hold days back
 // so a member can't ask for more than they have left.
 model LeaveRequest {
   id             String         @id @default(uuid())
@@ -1999,6 +2000,21 @@ model LeaveAllowance {
 
   @@unique([userId, year])
   @@index([organizationId, year])
+}
+
+// A public holiday: a paid day off for the whole organization, kept by HR (hr.manage). It isn't a
+// working day for leave, attendance, payroll or reports.
+model Holiday {
+  id             String   @id @default(uuid())
+  organizationId String
+  date           DateTime @db.Date
+  name           String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, date])
 }
 
 // ==================================================================

@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApiData } from "@/hooks/useApiData";
+import { useLinkParam } from "@/hooks/useLinkParam";
 import { usePermission, useSession } from "@/hooks/useSession";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -51,8 +52,9 @@ export function CrmView() {
   const [query, setQuery] = useState("");
   const [dealDialog, setDealDialog] = useState<{ deal: Deal | null; clientId?: string | null; stage?: DealStage } | null>(null);
   const [clientDialog, setClientDialog] = useState<{ client: ClientDetail | null } | null>(null);
-  const [openDeal, setOpenDeal] = useState<string | null>(null);
-  const [openClient, setOpenClient] = useState<string | null>(params.get("client"));
+  // ?deal=… and ?client=… open a record (search, notifications).
+  const [openDeal, setOpenDeal] = useLinkParam("deal");
+  const [openClient, setOpenClient] = useLinkParam("client");
   const [version, setVersion] = useState(0);
   const [won, setWon] = useState<DealResult | null>(null);
   const [losing, setLosing] = useState<Deal | null>(null);

@@ -33,7 +33,7 @@ export const publicLink = (token) => `${env.CLIENT_URL}/p/${token}`
 
 // ---------- Visibility ----------
 
-const scope = (req) =>
+export const scope = (req) =>
   req.permissions.has(ALL) ? {} : { OR: [{ ownerId: req.user.id }, { client: { ownerId: req.user.id } }, { deal: { ownerId: req.user.id } }] }
 
 // ---------- Settings & numbering ----------

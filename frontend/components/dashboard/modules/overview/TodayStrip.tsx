@@ -82,6 +82,10 @@ function AttendanceTile({ initial }: { initial: Attendance }) {
     value = `In at ${clockTime(state.checkInAt)}`;
     hint = "Remember to check out before you leave";
     action = "out";
+  } else if (state.holidayToday) {
+    value = "Holiday";
+    hint = `${state.holidayToday} · no need to check in`;
+    action = null;
   } else if (onFullDayLeave) {
     value = "On leave";
     hint = `${LEAVE_TYPE_LABEL[state.leaveToday!.type]} leave today`;

@@ -36,7 +36,7 @@ export const LOP_KIND_LABELS: Record<LopDetail["kind"], string> = {
   unpaid_leave: "Unpaid leave",
   absent: "Absent (no check-in)",
   short_day: "Short day",
-  sandwiched_off: "Weekly off between absences",
+  sandwiched_off: "Weekly off or holiday between absences",
 };
 
 export function slipStatus(p: PayslipRef | null): { label: string; tone: StatusTone } {

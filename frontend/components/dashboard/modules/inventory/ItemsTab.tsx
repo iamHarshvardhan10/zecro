@@ -25,6 +25,7 @@ import { StatusPill } from "@/components/dashboard/common/StatusPill";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApiData } from "@/hooks/useApiData";
+import { useLinkParam } from "@/hooks/useLinkParam";
 import { api } from "@/lib/api";
 import type { Item } from "@/types/inventory";
 
@@ -41,12 +42,12 @@ type Filter = "all" | "stock" | "asset" | "low" | "expiring" | "archived";
 type Row = Item & { shownQty: number; statusRank: number };
 const ALL = "all";
 
-export function ItemsTab({ canManage, initialItemId }: { canManage: boolean; initialItemId: string | null }) {
+export function ItemsTab({ canManage }: { canManage: boolean }) {
   const { data, error, reload } = useApiData(load);
   const [filter, setFilter] = useState<Filter>("all");
   const [locationFilter, setLocationFilter] = useState(ALL);
   const [categoryFilter, setCategoryFilter] = useState(ALL);
-  const [detailId, setDetailId] = useState<string | null>(initialItemId);
+  const [detailId, setDetailId] = useLinkParam("item");
   const [detailVersion, setDetailVersion] = useState(0);
   const [editing, setEditing] = useState<Item | null | "new">(null);
   const [op, setOp] = useState<{ op: StockOp; item: Item } | null>(null);

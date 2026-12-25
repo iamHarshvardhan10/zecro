@@ -169,7 +169,7 @@ const documentInclude = {
 
 // Salary slips are documents too, but only payroll.view may see them here (members see their own
 // under Payroll → My payslips).
-const visibleTo = (req) => (req.permissions.has('payroll.view') ? {} : { payslip: { is: null } })
+export const visibleTo = (req) => (req.permissions.has('payroll.view') ? {} : { payslip: { is: null } })
 
 const findDocument = async (req, id, { withEmails = false } = {}) => {
   const doc = await prisma.document.findFirst({

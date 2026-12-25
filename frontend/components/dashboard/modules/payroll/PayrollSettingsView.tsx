@@ -236,7 +236,7 @@ function SettingsForm({
           </div>
 
           <div className="grid content-start gap-3">
-            <FormField id="weekly-off" label="Weekly off" hint="Weekly offs are paid and never count as absent. Employees with a different week can have their own under Salaries → Edit.">
+            <FormField id="weekly-off" label="Weekly off" hint="Weekly offs, and the holidays listed under Leaves → Holidays, are paid and never count as absent. Employees with a different week can have their own under Salaries → Edit.">
               <SelectField id="weekly-off" value={weeklyOff} onChange={setWeeklyOff} options={WEEKLY_OFF_OPTIONS} disabled={!canManage} />
             </FormField>
             <label className="flex items-start gap-3">
@@ -244,7 +244,7 @@ function SettingsForm({
               <span>
                 <span className="block text-sm text-ink">Sandwich rule</span>
                 <span className="block text-xs text-ink-muted">
-                  Weekly offs between two full days of loss of pay are deducted too (absent Friday and Monday → the
+                  Weekly offs and holidays between two full days of loss of pay are deducted too (absent Friday and Monday → the
                   weekend is deducted).
                 </span>
               </span>

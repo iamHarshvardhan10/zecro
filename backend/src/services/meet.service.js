@@ -97,7 +97,7 @@ const part = (n) => Array.from({ length: n }, () => LETTERS[randomInt(LETTERS.le
 const newCode = () => `${part(3)}-${part(4)}-${part(3)}`
 
 const seesAll = (req) => req.permissions.has(ALL)
-const accessWhere = (req) =>
+export const accessWhere = (req) =>
   seesAll(req)
     ? { organizationId: req.orgId }
     : {

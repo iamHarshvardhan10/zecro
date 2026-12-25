@@ -52,7 +52,7 @@ export function HrView() {
         <>
           <FilterTabs value={tab} onChange={(t) => open(t)} options={TABS} className="self-start" />
           {tab === "dashboard" && <DashboardTab onOpen={open} />}
-          {tab === "employees" && <EmployeesTab canManage={canManage} initialId={params.get("employee")} initialFilter={params.get("filter")} />}
+          {tab === "employees" && <EmployeesTab canManage={canManage} initialFilter={params.get("filter")} />}
           {tab === "checklists" && <ChecklistsTab canManage={canManage} onOpenEmployee={(id) => open("employees", { employee: id })} />}
           {tab === "settings" && <HrSettingsTab canManage={canManage} />}
         </>

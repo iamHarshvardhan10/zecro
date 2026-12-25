@@ -32,6 +32,9 @@ import type {
   LeaveRequestStatus,
   MemberAllowance,
   MyLeaves,
+  HolidayChange,
+  HolidayInput,
+  HolidayYear,
 } from "@/types/leaves";
 import type {
   DocumentCategory,
@@ -169,6 +172,7 @@ import type {
   PublicProposal,
 } from "@/types/proposals";
 import type { ReportMonths, ReportOptions, ReportResult, ReportSection } from "@/types/reports";
+import type { SearchGroup } from "@/types/search";
 import type { ScheduleEvent, ScheduleEventInput, ScheduleSaveResult, ScheduleUpcoming } from "@/types/schedule";
 import type { DailyTask, TaskDay, TaskInput } from "@/types/tasks";
 import type { MyProfileInput, TeamMember, TeamMemberAdminInput, TeamMemberDetail } from "@/types/team";
@@ -184,6 +188,9 @@ export class ApiError extends Error {
     this.fieldErrors = fieldErrors;
   }
 }
+
+/** Sent on `window` after a task or invoice is changed, so the counts in the sidebar refresh. */
+export const COUNTS_CHANGED = "zecro:counts-changed";
 
 type ErrorBody = { message?: string; errors?: { field: string; message: string }[] };
 
@@ -201,6 +208,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   } catch {
     throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
   }
+
+  if (res.ok && method !== "GET" && /^\/(tasks|invoices)/.test(path)) window.dispatchEvent(new Event(COUNTS_CHANGED));
 
   if (res.status === 204) return undefined as T;
   const data = (await res.json().catch(() => ({}))) as T & ErrorBody;
@@ -248,6 +257,11 @@ export const api = {
 
   // Overview (sections depend on the member's permissions)
   overview: () => request<Overview>("GET", "/overview"),
+  /** My open tasks and overdue invoices (0 without the permission). */
+  sidebarCounts: () => request<{ tasks: number; invoices: number }>("GET", "/overview/badges"),
+
+  // Search across the modules the member can open
+  search: (q: string) => request<{ groups: SearchGroup[] }>("GET", `/search?${new URLSearchParams({ q })}`).then((r) => r.groups),
 
   // Plans
   plans: () => request<{ plans: Plan[] }>("GET", "/plans").then((r) => r.plans),
@@ -342,6 +356,12 @@ export const api = {
     request<{ year: number; members: MemberAllowance[] }>("GET", `/leaves/allowances?year=${year}`).then((r) => r.members),
   setLeaveAllowance: (userId: string, year: number, totalDays: number) =>
     request<{ balance: LeaveBalance }>("PUT", `/leaves/allowances/${userId}`, { year, totalDays }).then((r) => r.balance),
+
+  // Holidays (everyone sees them; hr.manage edits)
+  holidays: (year: number) => request<HolidayYear>("GET", `/leaves/holidays?year=${year}`),
+  addHolidays: (holidays: HolidayInput[]) => request<HolidayChange>("POST", "/leaves/holidays", { holidays }),
+  updateHoliday: (id: string, data: HolidayInput) => request<HolidayChange>("PATCH", `/leaves/holidays/${id}`, data),
+  removeHoliday: (id: string) => request<HolidayChange>("DELETE", `/leaves/holidays/${id}`),
 
   // Attendance (check-in/out only work from an office network)
   myAttendance: (month?: string) =>

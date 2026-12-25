@@ -3,6 +3,7 @@ import ApiError from '../utils/ApiError.js'
 import { fillFields } from '../utils/documentHtml.js'
 import { logActivity } from './activity.service.js'
 import * as documentService from './document.service.js'
+import { holidaysBetween } from './holiday.service.js'
 import {
   DEFAULT_SETTINGS,
   amountInWords,
@@ -227,7 +228,7 @@ export const setSalary = async (req, userId, data) => {
 const loadMonth = async (req, year, month, userIds) => {
   const start = new Date(Date.UTC(year, month - 1, 1))
   const end = new Date(Date.UTC(year, month, 0))
-  const [settings, org, members, leaves, attendance, firstCheckIn, payslips] = await Promise.all([
+  const [settings, org, members, leaves, attendance, firstCheckIn, payslips, holidays] = await Promise.all([
     loadSettings(req.orgId),
     prisma.organization.findUnique({ where: { id: req.orgId } }),
     listMembers(req.orgId, userIds),
@@ -243,6 +244,7 @@ const loadMonth = async (req, year, month, userIds) => {
     prisma.payslip.findMany({
       where: { organizationId: req.orgId, year, month, ...(userIds ? { userId: { in: userIds } } : {}) },
     }),
+    holidaysBetween(req.orgId, isoDate(start), isoDate(end)),
   ])
   return {
     year,
@@ -255,6 +257,7 @@ const loadMonth = async (req, year, month, userIds) => {
     payslips: new Map(payslips.map((p) => [p.userId, p])),
     today: dayIn(org.timeZone),
     trackingFrom: isoDate(firstCheckIn._min.date),
+    holidays,
   }
 }
 
@@ -280,6 +283,7 @@ const computeFor = (ctx, member) => {
     today: ctx.today,
     trackingFrom: ctx.trackingFrom,
     joinedOn: isoDate(member.profile?.dateOfJoining),
+    holidays: ctx.holidays,
   })
   return salarySlip({ components: ctx.settings.components, amounts: member.salary.amounts, lop })
 }

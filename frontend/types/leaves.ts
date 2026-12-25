@@ -31,7 +31,7 @@ export type LeaveRequest = {
   halfDayPeriod: HalfDayPeriod | null;
   from: string;
   to: string;
-  /** Working days under the member's weekly off, or 0.5 for a half day. */
+  /** Working days under the member's weekly off, without holidays, or 0.5 for a half day. */
   days: number;
   reason: string;
   status: LeaveRequestStatus;
@@ -47,6 +47,8 @@ export type MyLeaves = {
   balance: LeaveBalance;
   /** The member's weekly off (their own from Payroll, else the organization's): which days a request counts. */
   weeklyOff: WeeklyOff;
+  /** Holidays (ISO dates) of last year to next year; they don't use leave. */
+  holidays: string[];
   requests: LeaveRequest[];
   /** May see everyone's requests and allowances (hr.view or leaves.approve). */
   canView: boolean;
@@ -55,6 +57,12 @@ export type MyLeaves = {
   /** May set yearly allowances (hr.manage). */
   canManage: boolean;
 };
+
+export type HolidayInput = { date: string; name: string };
+export type Holiday = HolidayInput & { id: string };
+export type HolidayYear = { year: number; holidays: Holiday[]; canManage: boolean };
+/** Leave requests that cover the date and now use a different number of days. */
+export type HolidayChange = { leavesChanged: number };
 
 export type LeaveApplyInput = {
   type: LeaveType;

@@ -1,6 +1,7 @@
 import prisma from '../libs/prisma.js'
 import * as attendanceService from './attendance.service.js'
 import * as crmService from './crm.service.js'
+import { holidayOn } from './holiday.service.js'
 import * as hrService from './hr.service.js'
 import * as inventoryService from './inventory.service.js'
 import { balanceOf as invoiceBalance, round2 } from './invoiceCalc.js'
@@ -48,34 +49,38 @@ const safe = async (name, fn) => {
 // ---------- Me ----------
 
 const myAttendance = async (req, today) => {
-  const [record, networks, leave] = await Promise.all([
+  const [record, networks, leave, holiday] = await Promise.all([
     prisma.attendanceRecord.findUnique({ where: { userId_date: { userId: req.user.id, date: toDbDate(today) } } }),
     prisma.officeNetwork.count({ where: { organizationId: req.orgId } }),
     prisma.leaveRequest.findFirst({
       where: { userId: req.user.id, status: 'approved', from: { lte: toDbDate(today) }, to: { gte: toDbDate(today) } },
       select: { type: true, duration: true, halfDayPeriod: true },
     }),
+    holidayOn(req.orgId, today),
   ])
   return {
     configured: networks > 0,
     checkInAt: record?.checkInAt ?? null,
     checkOutAt: record?.checkOutAt ?? null,
     leaveToday: leave,
+    holidayToday: holiday,
   }
 }
 
 // Open tasks on today's board (unfinished work from earlier days counts, as it carries forward)
 // and what was finished today.
+const openTasksWhere = (req, today) => ({
+  organizationId: req.orgId,
+  assigneeId: req.user.id,
+  status: { not: 'done' },
+  OR: [{ dueDate: { lte: toDbDate(today) } }, { dueDate: null }],
+})
+
 const myTasks = async (req, today) => {
   const day = toDbDate(today)
   const [open, doneToday] = await Promise.all([
     prisma.task.findMany({
-      where: {
-        organizationId: req.orgId,
-        assigneeId: req.user.id,
-        status: { not: 'done' },
-        OR: [{ dueDate: { lte: day } }, { dueDate: null }],
-      },
+      where: openTasksWhere(req, today),
       include: { project: { select: { id: true, name: true } } },
     }),
     prisma.task.count({ where: { organizationId: req.orgId, assigneeId: req.user.id, status: 'done', dueDate: day } }),
@@ -432,6 +437,28 @@ const activity = async (req) => {
     take: 8,
   })
   return rows.map((a) => ({ id: a.id, actor: person(a.actor), action: a.action, target: a.target, createdAt: a.createdAt }))
+}
+
+// ---------- Sidebar ----------
+
+// Issued invoices past their due date with money still to come in.
+const overdueInvoices = async (req, today) => {
+  const late = await prisma.invoice.findMany({
+    where: { organizationId: req.orgId, status: { in: ['sent', 'partially_paid'] }, dueDate: { lt: toDbDate(today) } },
+    select: { total: true, amountPaid: true, tdsTotal: true, creditedTotal: true },
+  })
+  return late.filter((i) => invoiceBalance(i) > 0.005).length
+}
+
+/** The counts beside Tasks (my open tasks) and Invoices (overdue ones) in the sidebar. */
+export const badges = async (req) => {
+  const has = (p) => req.permissions.has(p)
+  const today = await hrService.orgToday(req.orgId)
+  const [tasks, invoices] = await Promise.all([
+    has('tasks.view') ? prisma.task.count({ where: openTasksWhere(req, today) }) : 0,
+    has('invoices.view') ? overdueInvoices(req, today) : 0,
+  ])
+  return { tasks, invoices }
 }
 
 // ---------- Page ----------

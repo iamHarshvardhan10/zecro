@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PRIORITY, TASK_STATUS } from "@/constants/dashboard/status";
+import { useLinkParam } from "@/hooks/useLinkParam";
 import { usePermission, useSession } from "@/hooks/useSession";
 import { api } from "@/lib/api";
 import { localToday, longDate, shiftDate } from "@/lib/dates";
@@ -42,17 +43,19 @@ const replaceTask = (day: TaskDay, task: DailyTask): TaskDay => {
 };
 
 export function TasksView() {
+  // ?date=YYYY-MM-DD opens a day (search results).
+  const [date, , version] = useLinkParam("date");
   const canView = usePermission("tasks.view");
   if (!canView) {
     return <PageHeader title="Tasks" description="You don't have access to tasks. Ask an admin for the Tasks permission." />;
   }
-  return <DailyTasks />;
+  return <DailyTasks key={version} initialDate={date && /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) ? date : null} />;
 }
 
-function DailyTasks() {
+function DailyTasks({ initialDate }: { initialDate: string | null }) {
   const { user } = useSession();
   const today = localToday();
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(initialDate ?? today);
   const [day, setDay] = useState<TaskDay | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);

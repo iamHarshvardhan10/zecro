@@ -3,6 +3,7 @@ import prisma from '../libs/prisma.js'
 import ApiError from '../utils/ApiError.js'
 import { displayCidr, findMatchingNetwork, getClientIp, isLocalAddress, isLoopback, parseCidr } from '../utils/ip.js'
 import { logActivity } from './activity.service.js'
+import { holidayOn } from './holiday.service.js'
 
 // Attendance from the office network.
 //
@@ -11,6 +12,7 @@ import { logActivity } from './activity.service.js'
 // request comes from one of those addresses, i.e. while they are on the office Wi-Fi / LAN.
 // Each member checks in once and checks out once per day; the day is the calendar day in the
 // organization's time zone. A member on approved full-day leave can't check in that day.
+// On a holiday nobody is expected, but whoever comes in can still check in.
 //
 // Who can do what:
 //   every member        checks in / out and sees their own attendance
@@ -118,7 +120,7 @@ export const getMine = async (req, month) => {
   const today = dayIn(timeZone)
   const selectedMonth = month ?? today.slice(0, 7)
 
-  const [network, todayRecord, records, leave] = await Promise.all([
+  const [network, todayRecord, records, leave, holiday] = await Promise.all([
     networkStatus(req),
     prisma.attendanceRecord.findUnique({ where: { userId_date: { userId: req.user.id, date: toDbDate(today) } } }),
     prisma.attendanceRecord.findMany({
@@ -126,6 +128,7 @@ export const getMine = async (req, month) => {
       orderBy: { date: 'desc' },
     }),
     leavesOn(req.orgId, [req.user.id], today).then((m) => m.get(req.user.id) ?? null),
+    holidayOn(req.orgId, today),
   ])
 
   const serialized = records.map(serializeRecord)
@@ -136,6 +139,7 @@ export const getMine = async (req, month) => {
     network,
     todayRecord: todayRecord ? serializeRecord(todayRecord) : null,
     leaveToday: leave,
+    holidayToday: holiday,
     records: serialized,
     summary: {
       daysPresent: serialized.length,
@@ -213,9 +217,10 @@ export const teamDay = async (req, date) => {
     orderBy: { name: 'asc' },
   })
   const userIds = members.map((m) => m.id)
-  const [records, leaves] = await Promise.all([
+  const [records, leaves, holiday] = await Promise.all([
     prisma.attendanceRecord.findMany({ where: { organizationId: req.orgId, date: toDbDate(day) } }),
     leavesOn(req.orgId, userIds, day),
+    holidayOn(req.orgId, day),
   ])
   const byUser = new Map(records.map((r) => [r.userId, r]))
 
@@ -226,9 +231,11 @@ export const teamDay = async (req, date) => {
       ? record.checkOutAt
         ? 'checked_out'
         : 'checked_in'
-      : leave?.duration === 'full_day'
-        ? 'on_leave'
-        : 'absent'
+      : holiday
+        ? 'holiday'
+        : leave?.duration === 'full_day'
+          ? 'on_leave'
+          : 'absent'
     return {
       member: {
         id: m.id,
@@ -248,12 +255,15 @@ export const teamDay = async (req, date) => {
     date: day,
     today,
     timeZone,
+    // The holiday's name, if the office is closed that day.
+    holiday,
     members: rows,
     summary: {
       total: rows.length,
       checkedIn: count('checked_in'),
       checkedOut: count('checked_out'),
       onLeave: count('on_leave'),
+      holiday: count('holiday'),
       absent: count('absent'),
     },
   }

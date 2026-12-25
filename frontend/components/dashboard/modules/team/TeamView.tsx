@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useApiData } from "@/hooks/useApiData";
+import { useLinkParam } from "@/hooks/useLinkParam";
 import { useSession } from "@/hooks/useSession";
 import { api } from "@/lib/api";
 import { formatMonths } from "@/lib/format";
@@ -28,7 +29,7 @@ export function TeamView() {
   const { data: members, error, reload } = useApiData(api.team);
   const [view, setView] = useState<View>("chart");
   const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useLinkParam("member");
 
   const me = members?.find((m) => m.id === user.id);
   const profileIncomplete = !!me && (!me.designation || me.totalExperienceMonths === null);

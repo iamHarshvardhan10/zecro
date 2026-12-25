@@ -30,6 +30,8 @@ type ApplyLeaveDialogProps = {
   balance: LeaveBalance;
   /** The member's weekly off: which days the request counts. */
   weeklyOff: WeeklyOff;
+  /** ISO dates that don't need leave. */
+  holidays: string[];
   onApplied: (result: LeaveApplyResult) => void;
 };
 
@@ -41,7 +43,7 @@ export function ApplyLeaveDialog(props: ApplyLeaveDialogProps) {
   );
 }
 
-function ApplyLeaveForm({ onOpenChange, balance, weeklyOff, onApplied }: ApplyLeaveDialogProps) {
+function ApplyLeaveForm({ onOpenChange, balance, weeklyOff, holidays, onApplied }: ApplyLeaveDialogProps) {
   const week = WORK_WEEK_LABEL[weeklyOff] ?? WORK_WEEK_LABEL.sat_sun;
   const today = localToday();
   const [type, setType] = useState<LeaveType>("vacation");
@@ -56,10 +58,11 @@ function ApplyLeaveForm({ onOpenChange, balance, weeklyOff, onApplied }: ApplyLe
 
   const halfDay = duration === "half_day";
   const days = halfDay
-    ? countWorkingDays(from, from, weeklyOff)
+    ? countWorkingDays(from, from, weeklyOff, holidays)
       ? 0.5
       : 0
-    : countWorkingDays(from, to, weeklyOff);
+    : countWorkingDays(from, to, weeklyOff, holidays);
+  const onHoliday = holidays.some((h) => h >= from && h <= (halfDay ? from : to));
   const tooMany = days > balance.available;
   const yearMismatch = !halfDay && from.slice(0, 4) !== to.slice(0, 4);
   // The balance shown is for the year on the page; a request for another year is checked by the server.
@@ -180,13 +183,13 @@ function ApplyLeaveForm({ onOpenChange, balance, weeklyOff, onApplied }: ApplyLe
         {yearMismatch
           ? "A request must stay within one calendar year. Split it into two requests."
           : days === 0
-            ? `These dates fall on your weekly off. Choose at least one working day (${week}).`
+            ? `These dates fall on your weekly off${onHoliday ? " or a holiday" : ""}. Choose at least one working day (${week}).`
             : sameYear
               ? tooMany
                 ? `This needs ${formatDays(days)} but you have only ${formatDays(balance.available)} left for ${balance.year}.`
                 : `This uses ${formatDays(days)}. You have ${formatDays(balance.available)} left for ${balance.year}.`
               : `This uses ${formatDays(days)} of your ${from.slice(0, 4)} leave.`}
-        {!halfDay && days > 0 && !yearMismatch && <span className="block text-xs">Only your working days count ({week}).</span>}
+        {!halfDay && days > 0 && !yearMismatch && <span className="block text-xs">Only your working days count ({week}){onHoliday ? "; holidays don’t use leave" : ""}.</span>}
       </div>
 
       {formError && (

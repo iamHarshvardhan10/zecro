@@ -40,6 +40,8 @@ export function TeamAttendance({ today }: { today: string }) {
     if (!next || next > today) return;
     setDay(null);
     setDate(next);
+    // The Holiday filter exists only on holidays.
+    if (filter === "holiday") setFilter("all");
   };
 
   const visible = useMemo(() => {
@@ -106,8 +108,13 @@ export function TeamAttendance({ today }: { today: string }) {
           { value: "checked_out", label: TEAM_STATUS_META.checked_out.label, count: s?.checkedOut },
           { value: "absent", label: TEAM_STATUS_META.absent.label, count: s?.absent },
           { value: "on_leave", label: TEAM_STATUS_META.on_leave.label, count: s?.onLeave },
+          ...(day?.holiday ? [{ value: "holiday" as const, label: TEAM_STATUS_META.holiday.label, count: s?.holiday }] : []),
         ]}
       />
+
+      {day?.holiday && (
+        <p className="rounded-xl bg-brand-purple-soft px-4 py-3 text-sm text-ink">Holiday: {day.holiday}. Nobody is expected in.</p>
+      )}
 
       {error && (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">

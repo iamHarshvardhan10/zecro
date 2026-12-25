@@ -42,6 +42,8 @@ export type MyAttendance = {
   network: NetworkStatus;
   todayRecord: AttendanceRecord | null;
   leaveToday: ApprovedLeave | null;
+  /** Today's holiday, by name. */
+  holidayToday: string | null;
   records: AttendanceRecord[];
   summary: { daysPresent: number; workedMinutes: number; missingCheckOuts: number };
   /** Sees everyone's attendance (attendance.view). */
@@ -50,7 +52,7 @@ export type MyAttendance = {
   canManage: boolean;
 };
 
-export type TeamAttendanceStatus = "checked_in" | "checked_out" | "on_leave" | "absent";
+export type TeamAttendanceStatus = "checked_in" | "checked_out" | "on_leave" | "holiday" | "absent";
 
 export type TeamAttendanceRow = {
   member: PersonRef & { email: string; designation: string | null; department: string | null };
@@ -63,8 +65,10 @@ export type TeamAttendanceDay = {
   date: string;
   today: string;
   timeZone: string;
+  /** The holiday's name, if the office is closed that day. */
+  holiday: string | null;
   members: TeamAttendanceRow[];
-  summary: { total: number; checkedIn: number; checkedOut: number; onLeave: number; absent: number };
+  summary: { total: number; checkedIn: number; checkedOut: number; onLeave: number; holiday: number; absent: number };
 };
 
 export type OfficeNetwork = {

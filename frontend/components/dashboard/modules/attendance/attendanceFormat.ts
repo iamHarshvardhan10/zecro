@@ -19,6 +19,7 @@ export const TEAM_STATUS_META: Record<TeamAttendanceStatus, { label: string; ton
   checked_in: { label: "In office", tone: "success" },
   checked_out: { label: "Checked out", tone: "blue" },
   on_leave: { label: "On leave", tone: "info" },
+  holiday: { label: "Holiday", tone: "info" },
   absent: { label: "Not checked in", tone: "neutral" },
 };
 

@@ -32,7 +32,7 @@ export function PeopleReport({ data }: { data: Data }) {
           </>
         )}
         {attendance && (
-          <SectionCard title="Attendance by person" description="Lowest first. Working days leave out weekly offs and approved leave; public holidays count as working days.">
+          <SectionCard title="Attendance by person" description="Lowest first. Working days leave out weekly offs, holidays and approved leave.">
             <ReportTable
               rows={attendance.people}
               rowKey={(r) => r.id}

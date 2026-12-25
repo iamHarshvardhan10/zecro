@@ -64,7 +64,7 @@ export function InventoryView() {
       />
       {canView && <FilterTabs value={tab} onChange={(t) => open(t)} options={TABS} className="self-start" />}
       {tab === "overview" && <OverviewTab canManage={canManage} onOpen={open} />}
-      {tab === "items" && <ItemsTab canManage={canManage} initialItemId={params.get("item")} />}
+      {tab === "items" && <ItemsTab canManage={canManage} />}
       {tab === "assets" && <AssetsTab canManage={canManage} />}
       {tab === "orders" && <PurchaseOrdersTab canManage={canManage} initialOrderId={params.get("po")} reorderFor={params.get("reorder")} />}
       {tab === "movements" && <MovementsTab />}

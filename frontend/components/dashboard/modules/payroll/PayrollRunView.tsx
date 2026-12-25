@@ -414,7 +414,7 @@ function LopDialog({ row, onOpenChange }: { row: RunRow | null; onOpenChange: (o
                   ["Unpaid leave", p.lop.unpaidLeave],
                   ["Absent", p.lop.absent],
                   ["Short days", p.lop.shortDays],
-                  ["Weekly offs (sandwich)", p.lop.sandwiched],
+                  ["Weekly offs and holidays (sandwich)", p.lop.sandwiched],
                   ["Before joining", p.lop.beforeJoining],
                 ] as const
               ).map(([label, value]) => (

@@ -1,4 +1,21 @@
+import * as holidayService from '../services/holiday.service.js'
 import * as leaveService from '../services/leave.service.js'
+
+export const listHolidays = async (req, res) => {
+  res.json(await holidayService.list(req, req.validated.query.year ?? new Date().getUTCFullYear()))
+}
+
+export const addHolidays = async (req, res) => {
+  res.status(201).json(await holidayService.add(req, req.body))
+}
+
+export const updateHoliday = async (req, res) => {
+  res.json(await holidayService.update(req, req.validated.params.id, req.body))
+}
+
+export const removeHoliday = async (req, res) => {
+  res.json(await holidayService.remove(req, req.validated.params.id))
+}
 
 export const getMine = async (req, res) => {
   res.json(await leaveService.getMine(req, req.validated.query.year))

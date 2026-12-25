@@ -10,6 +10,7 @@ import { StatCard } from "@/components/dashboard/common/StatCard";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PROJECT_STATUS } from "@/constants/dashboard/status";
+import { useLinkParam } from "@/hooks/useLinkParam";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { ProjectItem, ProjectList, ProjectStatus } from "@/types/projects";
@@ -33,6 +34,8 @@ export function ProjectsView() {
   const [department, setDepartment] = useState<string>("all");
   const [groupBy, setGroupBy] = useState<GroupBy>("department");
   const [query, setQuery] = useState("");
+  // ?project=… shows one project (search results).
+  const [onlyId, setOnlyId] = useLinkParam("project");
   const [dialog, setDialog] = useState<{ open: boolean; project: ProjectItem | null; department?: string | null }>({
     open: false,
     project: null,
@@ -60,7 +63,10 @@ export function ProjectsView() {
     return names.sort((a, b) => (a === NO_DEPARTMENT ? 1 : b === NO_DEPARTMENT ? -1 : a.localeCompare(b)));
   }, [projects]);
 
+  const only = projects.find((p) => p.id === onlyId) ?? null;
+
   const visible = useMemo(() => {
+    if (only) return [only];
     const q = query.trim().toLowerCase();
     return projects.filter(
       (p) =>
@@ -71,7 +77,7 @@ export function ProjectsView() {
             v?.toLowerCase().includes(q),
           )),
     );
-  }, [projects, status, department, query]);
+  }, [projects, status, department, query, only]);
 
   const groups = useMemo(() => {
     if (groupBy === "none") return [{ key: "all", title: null as string | null, items: visible }];
@@ -141,7 +147,16 @@ export function ProjectsView() {
       )}
       {notice && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
 
-      {data && projects.length > 0 && (
+      {only && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface px-4 py-2.5 text-sm text-ink">
+          <span className="min-w-0 truncate">Showing “{only.name}” only</span>
+          <Button size="sm" variant="outline" onClick={() => setOnlyId(null)}>
+            Show all projects
+          </Button>
+        </div>
+      )}
+
+      {data && projects.length > 0 && !only && (
         <div className="space-y-3">
           {/* Department chips */}
           <div className="flex flex-wrap gap-2">

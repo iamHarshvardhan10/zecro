@@ -30,6 +30,8 @@ export type OverviewMe = {
     checkInAt: string | null;
     checkOutAt: string | null;
     leaveToday: { type: LeaveType; duration: "full_day" | "half_day"; halfDayPeriod: string | null } | null;
+    /** Today's holiday, by name. */
+    holidayToday: string | null;
   } | null;
   tasks: {
     open: number;
@@ -104,7 +106,7 @@ export type OverviewApprovals = { pendingLeaves: number; leaves: PendingLeave[] 
 
 export type OverviewTeam = {
   attendance: {
-    summary: { total: number; checkedIn: number; checkedOut: number; onLeave: number; absent: number };
+    summary: { total: number; checkedIn: number; checkedOut: number; onLeave: number; holiday: number; absent: number };
     notIn: { id: string; name: string; designation: string | null }[];
   } | null;
   tasks: {

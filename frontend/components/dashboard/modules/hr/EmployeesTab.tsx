@@ -10,6 +10,7 @@ import { UserAvatar } from "@/components/dashboard/common/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApiData } from "@/hooks/useApiData";
+import { useLinkParam } from "@/hooks/useLinkParam";
 import { api } from "@/lib/api";
 import type { EmployeeSummary } from "@/types/hr";
 
@@ -42,10 +43,10 @@ const csvCell = (v: unknown) => {
   return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
-export function EmployeesTab({ canManage, initialId, initialFilter }: { canManage: boolean; initialId: string | null; initialFilter: string | null }) {
+export function EmployeesTab({ canManage, initialFilter }: { canManage: boolean; initialFilter: string | null }) {
   const { data, error, reload } = useApiData(load);
   const [filter, setFilter] = useState<Filter>(initialFilter && initialFilter in FILTERS ? (initialFilter as Filter) : "current");
-  const [openId, setOpenId] = useState<string | null>(initialId);
+  const [openId, setOpenId] = useLinkParam("employee");
 
   const employees = useMemo(() => data?.[0] ?? [], [data]);
   const departments = useMemo(() => [...new Set(employees.map((e) => e.department).filter(Boolean) as string[])].sort(), [employees]);

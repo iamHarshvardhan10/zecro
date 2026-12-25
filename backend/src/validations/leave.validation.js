@@ -52,4 +52,17 @@ export const allowanceSchema = z.object({
     .refine((n) => Number.isInteger(n * 2), 'Use whole or half days, e.g. 10 or 10.5'),
 })
 
+export const holidaySchema = z.object({
+  date: isoDate,
+  name: z.string({ error: 'Name the holiday' }).trim().min(2, 'Name the holiday').max(80, 'Keep the name under 80 characters'),
+})
+
+export const holidaysSchema = z.object({
+  holidays: z
+    .array(holidaySchema)
+    .min(1, 'Add at least one holiday')
+    .max(50, 'Add at most 50 holidays at a time')
+    .refine((list) => new Set(list.map((h) => h.date)).size === list.length, 'Two of these holidays are on the same date'),
+})
+
 export const userIdParam = z.object({ userId: z.uuid({ error: 'Invalid member' }) })

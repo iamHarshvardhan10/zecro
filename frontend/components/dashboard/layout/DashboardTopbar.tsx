@@ -1,6 +1,5 @@
 "use client";
 
-import { Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -13,11 +12,11 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { DASHBOARD_ROOT, DASHBOARD_ROUTE_TITLES } from "@/constants/dashboard/navigation";
 
+import { GlobalSearch } from "./GlobalSearch";
 import { NotificationsMenu } from "./NotificationsMenu";
 import { UserMenu } from "./UserMenu";
 
@@ -52,15 +51,7 @@ export function DashboardTopbar() {
       </Breadcrumb>
 
       <div className="ml-auto flex items-center gap-2">
-        <div className="relative hidden md:block">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-subtle" />
-          <Input
-            type="search"
-            placeholder="Search clients, invoices…"
-            aria-label="Global search"
-            className="h-8 w-64 rounded-lg bg-surface pl-8"
-          />
-        </div>
+        <GlobalSearch />
         <CtaLink href="/dashboard/invoices" className="hidden lg:inline-flex">
           New invoice
         </CtaLink>

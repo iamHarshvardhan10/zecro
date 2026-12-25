@@ -1,5 +1,6 @@
 import prisma from '../libs/prisma.js'
 import { describeWhen } from '../mail/templates/schedule.js'
+import { holidayOn } from '../services/holiday.service.js'
 import { meetingKey, meetingUrl } from '../services/meet.service.js'
 import { membersWith, notify } from '../services/notification.service.js'
 import { weeklyOffOf } from '../services/payroll.service.js'
@@ -196,7 +197,10 @@ const runSummaries = async (now) => {
     const approvers = new Map()
     for (const id of new Set(leaves.map((l) => l.organizationId))) approvers.set(id, new Set(await membersWith(id, 'leaves.approve')))
 
+    const holidays = new Map(await Promise.all(orgIds.map(async (id) => [id, await holidayOn(id, iso)])))
+
     for (const u of people) {
+      if (holidays.get(u.organizationId)) continue
       const parts = counts.map(([map, label]) => [map.get(u.id) ?? 0, label])
       if (approvers.get(u.organizationId)?.has(u.id)) {
         parts.push([leaves.filter((l) => l.organizationId === u.organizationId && l.userId !== u.id).length, (n) => plural(n, 'leave request') + ' to decide'])

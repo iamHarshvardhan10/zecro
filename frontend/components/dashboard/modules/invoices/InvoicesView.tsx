@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/dashboard/common/PageHeader";
 import { StatCard } from "@/components/dashboard/common/StatCard";
 import { Button } from "@/components/ui/button";
 import { useApiData } from "@/hooks/useApiData";
+import { useLinkParam } from "@/hooks/useLinkParam";
 import { usePermission } from "@/hooks/useSession";
 import { api } from "@/lib/api";
 import type { InvoiceDetail } from "@/types/invoices";
@@ -37,7 +38,7 @@ export function InvoicesView() {
   const tab: Tab = (["clients", "recurring", "settings"] as Tab[]).includes(params.get("tab") as Tab) ? (params.get("tab") as Tab) : "invoices";
   const setTab = (t: Tab) => router.replace(t === "invoices" ? "/dashboard/invoices" : `/dashboard/invoices?tab=${t}`);
 
-  const [openId, setOpenId] = useState<string | null>(params.get("invoice"));
+  const [openId, setOpenId] = useLinkParam("invoice");
   const [version, setVersion] = useState(0);
   const [editor, setEditor] = useState<{ invoice: InvoiceDetail | null; clientId?: string | null } | null>(
     params.get("new") && canManage ? { invoice: null, clientId: params.get("client") } : null,

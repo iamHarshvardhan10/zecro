@@ -8,9 +8,9 @@
 //                      leave covers the other half), counted only when the organization tracks
 //                      attendance, from its first check-in on, up to yesterday
 //   - short days       days checked in and out but worked under halfDayHours: 0.5 each
-//   - sandwiched offs  with the sandwich rule on: weekly offs between two working days that are
-//                      both full days of loss of pay (e.g. absent Friday and Monday → Sat + Sun too)
-// Working days depend on the weekly off (weeklyOff); weekly offs are paid. The weekly off, absences,
+//   - sandwiched offs  with the sandwich rule on: weekly offs and holidays between two working days
+//                      that are both full days of loss of pay (e.g. absent Friday and Monday → Sat + Sun too)
+// Working days depend on the weekly off (weeklyOff) and the organization's holidays; both are paid. The weekly off, absences,
 // short-day hours and sandwich rule are the organization's unless the member has their own (rulesFor).
 // One day of pay is monthly gross ÷ 30; LOP never takes more than the gross.
 
@@ -66,8 +66,9 @@ export const rulesFor = (settings, overrides) => {
   return rules
 }
 
-/** Whether a day is a working day under a weekly off pattern. */
-export const isWorkingDay = ({ iso, weekday }, weeklyOff = 'sat_sun') => {
+/** Whether a day is a working day under a weekly off pattern. holidays: a Set of ISO dates. */
+export const isWorkingDay = ({ iso, weekday }, weeklyOff = 'sat_sun', holidays = null) => {
+  if (holidays?.has(iso)) return false
   if (weekday === 0) return false
   if (weekday !== 6) return true
   if (weeklyOff === 'sun') return true
@@ -84,8 +85,9 @@ export const isWorkingDay = ({ iso, weekday }, weeklyOff = 'sat_sun') => {
  * @param today       ISO date in the organization's time zone (days from today on aren't counted absent)
  * @param trackingFrom ISO date of the organization's first check-in, or null if it never used attendance
  * @param joinedOn    ISO date of joining, or null
+ * @param holidays    Set of ISO dates the organization is closed (paid, like a weekly off)
  */
-export const lossOfPay = ({ year, month, leaves, attendance, settings, today, trackingFrom, joinedOn }) => {
+export const lossOfPay = ({ year, month, leaves, attendance, settings, today, trackingFrom, joinedOn, holidays }) => {
   const paid = new Set(settings.paidLeaveTypes)
   const shortMinutes = Number(settings.halfDayHours) * 60
   const result = {
@@ -98,7 +100,7 @@ export const lossOfPay = ({ year, month, leaves, attendance, settings, today, tr
     days: 0,
     details: [],
   }
-  // Per day: "off" (weekly off), "pre" (before joining) or the day's loss of pay (0, 0.5 or 1).
+  // Per day: "off" (weekly off or holiday), "pre" (before joining) or the day's loss of pay (0, 0.5 or 1).
   const dayLop = []
 
   for (const day of daysOfMonth(year, month)) {
@@ -108,7 +110,7 @@ export const lossOfPay = ({ year, month, leaves, attendance, settings, today, tr
       dayLop.push({ iso, state: 'pre' })
       continue
     }
-    if (!isWorkingDay(day, settings.weeklyOff)) {
+    if (!isWorkingDay(day, settings.weeklyOff, holidays)) {
       dayLop.push({ iso, state: 'off' })
       continue
     }
@@ -148,7 +150,7 @@ export const lossOfPay = ({ year, month, leaves, attendance, settings, today, tr
     dayLop.push({ iso, state: Math.min(1, lost) })
   }
 
-  // Sandwich rule: a run of weekly offs between two full-LOP working days (within the month).
+  // Sandwich rule: a run of weekly offs and holidays between two full-LOP working days (within the month).
   if (settings.sandwichRule) {
     for (let i = 0; i < dayLop.length; i++) {
       if (dayLop[i].state !== 'off') continue

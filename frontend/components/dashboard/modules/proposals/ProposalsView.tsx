@@ -13,6 +13,7 @@ import { StatusPill } from "@/components/dashboard/common/StatusPill";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApiData } from "@/hooks/useApiData";
+import { useLinkParam } from "@/hooks/useLinkParam";
 import { usePermission } from "@/hooks/useSession";
 import { api } from "@/lib/api";
 import type { ProposalDetail, ProposalStatus, ProposalSummary } from "@/types/proposals";
@@ -42,7 +43,7 @@ export function ProposalsView() {
   // ?new=1&deal=…&client=… opens a new proposal (from the CRM); ?proposal=… opens one.
   const preset = params.get("new") ? { dealId: params.get("deal"), clientId: params.get("client") } : null;
   const [filter, setFilter] = useState<Filter>("all");
-  const [openId, setOpenId] = useState<string | null>(params.get("proposal"));
+  const [openId, setOpenId] = useLinkParam("proposal");
   const [editor, setEditor] = useState<{ proposal: ProposalDetail | null; preset?: typeof preset } | null>(preset && canManage ? { proposal: null, preset } : null);
   const [sending, setSending] = useState<ProposalDetail | null>(null);
   const [outcome, setOutcome] = useState<{ proposal: ProposalDetail; outcome: "accepted" | "declined" } | null>(null);

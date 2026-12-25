@@ -7,6 +7,8 @@ import { idParam } from '../validations/common.validation.js'
 import {
   allowanceSchema,
   applySchema,
+  holidaySchema,
+  holidaysSchema,
   requestsQuery,
   reviewSchema,
   userIdParam,
@@ -16,7 +18,8 @@ import {
 const router = Router()
 
 // Every member can see and ask for their own leave. leaves.approve (HR, Managers, Owner) gets the
-// request emails and approves or rejects; hr.view sees everyone's leave; hr.manage sets allowances.
+// request emails and approves or rejects; hr.view sees everyone's leave; hr.manage sets allowances
+// and keeps the holiday list, which every member can see.
 router.use(requireAuth)
 
 // Either permission is enough to see everyone's leave.
@@ -37,6 +40,11 @@ router.put(
   validate(allowanceSchema),
   leaves.setAllowance,
 )
+
+router.get('/holidays', validate(yearQuery, 'query'), leaves.listHolidays)
+router.post('/holidays', requirePermission('hr.manage'), validate(holidaysSchema), leaves.addHolidays)
+router.patch('/holidays/:id', requirePermission('hr.manage'), validate(idParam, 'params'), validate(holidaySchema), leaves.updateHoliday)
+router.delete('/holidays/:id', requirePermission('hr.manage'), validate(idParam, 'params'), leaves.removeHoliday)
 
 router.post('/:id/cancel', validate(idParam, 'params'), leaves.cancel)
 router.post('/:id/review', requirePermission('leaves.approve'), validate(idParam, 'params'), validate(reviewSchema), leaves.review)

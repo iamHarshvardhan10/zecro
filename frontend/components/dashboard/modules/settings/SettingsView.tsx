@@ -2,9 +2,7 @@
 
 import {
   CalendarDays,
-  CreditCard,
   MessageSquare,
-  Zap,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -23,8 +21,6 @@ import { ToggleList, type ToggleItem } from "./ToggleList";
 
 const INTEGRATION_TOGGLES: ToggleItem[] = [
   { id: "gcal", label: "Google Calendar", description: "Two-way sync for meetings and site visits", icon: CalendarDays, defaultOn: true },
-  { id: "stripe", label: "Stripe", description: "Accept card payments on invoices", icon: CreditCard },
-  { id: "zapier", label: "Zapier", description: "Connect 5,000+ apps with automations", icon: Zap },
   { id: "sms", label: "SMS reminders", description: "Text clients before appointments", icon: MessageSquare },
 ];
 

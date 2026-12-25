@@ -19,7 +19,7 @@ type TodayCardProps = {
 
 /** Today's check-in / check-out, allowed only from an office network. */
 export function TodayCard({ data, onPunch }: TodayCardProps) {
-  const { network, todayRecord: record, leaveToday, timeZone } = data;
+  const { network, todayRecord: record, leaveToday, holidayToday, timeZone } = data;
   const [pending, setPending] = useState<"in" | "out" | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
@@ -69,7 +69,12 @@ export function TodayCard({ data, onPunch }: TodayCardProps) {
             </div>
           </dl>
 
-          {onFullDayLeave && !record && (
+          {holidayToday && (
+            <p className="text-sm text-ink-muted">
+              Today is a holiday ({holidayToday}). {record ? "" : "You don’t need to check in."}
+            </p>
+          )}
+          {onFullDayLeave && !record && !holidayToday && (
             <p className="text-sm text-ink-muted">You’re on approved leave today, so there’s nothing to check in.</p>
           )}
           {leaveToday?.duration === "half_day" && (

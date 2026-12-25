@@ -30,8 +30,8 @@ const OPEN_STAGES = ['new', 'qualified', 'proposal', 'negotiation']
 // ---------- Visibility ----------
 
 const seesAll = (req) => req.permissions.has(ALL)
-const clientScope = (req) => (seesAll(req) ? {} : { OR: [{ ownerId: req.user.id }, { leads: { some: { ownerId: req.user.id } } }] })
-const dealScope = (req) => (seesAll(req) ? {} : { OR: [{ ownerId: req.user.id }, { client: { ownerId: req.user.id } }] })
+export const clientScope = (req) => (seesAll(req) ? {} : { OR: [{ ownerId: req.user.id }, { leads: { some: { ownerId: req.user.id } } }] })
+export const dealScope = (req) => (seesAll(req) ? {} : { OR: [{ ownerId: req.user.id }, { client: { ownerId: req.user.id } }] })
 const activityScope = (req) =>
   seesAll(req)
     ? {}
