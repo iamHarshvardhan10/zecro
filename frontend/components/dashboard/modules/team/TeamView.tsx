@@ -153,8 +153,8 @@ function OrgChart({
   };
 
   return (
-    <div className="overflow-x-auto pb-2">
-      <div className="org-tree mx-auto w-max min-w-full py-2">
+    <div>
+      <div className="org-tree">
         <ul>{roots.map(renderNode)}</ul>
       </div>
       {roots.length === members.length && members.length > 1 && (
@@ -182,7 +182,7 @@ function MemberNode({
       type="button"
       onClick={() => onSelect(member.id)}
       className={cn(
-        "relative w-52 rounded-xl border border-border bg-background px-3 py-3 text-left shadow-xs transition hover:border-primary/60 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
+        "relative block w-full max-w-sm rounded-xl border border-border bg-background px-3 py-3 text-left shadow-xs transition hover:border-primary/60 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
         isYou && "border-primary/60 bg-brand-purple-soft/30",
       )}
     >

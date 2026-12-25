@@ -185,73 +185,44 @@
     transition-duration: 0.01ms !important;
   }
 }
-/* Org chart (Team page): connector lines drawn between nested <ul>/<li> nodes. */
+/* Org chart (Team page): a top-down tree. Reports sit indented under their manager, joined by lines
+   drawn on the nested <li>s, so it grows down the page and never sideways. */
 @layer components {
-  .org-tree ul {
+  .org-tree {
+    --indent: 1.25rem;
+  }
+  @media (width >= 40rem) {
+    .org-tree {
+      --indent: 2.5rem;
+    }
+  }
+  .org-tree > ul > li + li {
+    margin-top: 0.75rem;
+  }
+  .org-tree li li {
     position: relative;
-    display: flex;
-    justify-content: center;
-    padding-top: 1.25rem;
+    padding: 0.75rem 0 0 var(--indent);
   }
-  .org-tree > ul {
-    padding-top: 0;
-  }
-  .org-tree li {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 1.25rem 0.5rem 0;
-  }
-  /* Horizontal line above each node, split in two halves, plus the vertical drop into it. */
-  .org-tree li::before,
-  .org-tree li::after {
+  /* From the manager down and across to this person… */
+  .org-tree li li::before,
+  .org-tree li li::after {
     content: "";
     position: absolute;
     top: 0;
-    right: 50%;
-    width: 50%;
-    height: 1.25rem;
-    border-top: 1px solid var(--border);
-  }
-  .org-tree li::after {
-    right: auto;
-    left: 50%;
+    left: calc(var(--indent) / 2);
     border-left: 1px solid var(--border);
   }
-  .org-tree li:only-child::before,
-  .org-tree li:only-child::after {
+  .org-tree li li::before {
+    width: calc(var(--indent) / 2);
+    height: 2.75rem;
+    border-bottom: 1px solid var(--border);
+    border-bottom-left-radius: 0.5rem;
+  }
+  /* …and on down to the next one. */
+  .org-tree li li:not(:last-child)::after {
+    height: 100%;
+  }
+  .org-tree li li:last-child::after {
     display: none;
-  }
-  .org-tree li:only-child {
-    padding-top: 0;
-  }
-  .org-tree li:first-child::before,
-  .org-tree li:last-child::after {
-    border: 0 none;
-  }
-  .org-tree li:last-child::before {
-    border-right: 1px solid var(--border);
-    border-radius: 0 0.5rem 0 0;
-  }
-  .org-tree li:first-child::after {
-    border-radius: 0.5rem 0 0 0;
-  }
-  /* Vertical line down from a manager to their reports. */
-  .org-tree ul ul::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 50%;
-    height: 1.25rem;
-    border-left: 1px solid var(--border);
-  }
-  /* Top-level members sit side by side without connectors. */
-  .org-tree > ul > li::before,
-  .org-tree > ul > li::after {
-    display: none;
-  }
-  .org-tree > ul > li {
-    padding-top: 0;
   }
 }
