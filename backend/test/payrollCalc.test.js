@@ -67,6 +67,27 @@ test('days after the last working day are lost, and aren’t absences', () => {
   assert.equal(lop({ joinedOn: '2026-06-06', leftOn: '2026-06-10' }).days, 25)
 })
 
+test('part of a month is paid for the calendar days employed, in months of any length', () => {
+  const paid = (year, month, joinedOn, leftOn) => 30 - lop({ year, month, joinedOn, leftOn }).days
+  assert.equal(paid(2026, 10, null, '2026-10-10'), 10)
+  assert.equal(paid(2026, 10, '2026-10-31'), 1)
+  assert.equal(paid(2026, 10, '2026-10-02'), 30) // 30 of 31 days: the full month
+  assert.equal(paid(2026, 10, '2026-10-05', '2026-10-14'), 10)
+  assert.equal(paid(2026, 2, '2026-02-28'), 1)
+  assert.equal(paid(2026, 2, null, '2026-02-10'), 10)
+  assert.equal(paid(2028, 2, '2028-02-20'), 10) // leap year
+  // The whole month, and none of it
+  assert.equal(paid(2026, 10, '2026-10-01', '2026-10-31'), 30)
+  assert.equal(paid(2026, 2, '2026-02-01', '2026-02-28'), 30)
+  assert.equal(paid(2026, 10, '2026-11-15'), 0)
+  assert.equal(paid(2026, 2, '2026-03-15'), 0)
+})
+
+test('unpaid leave comes off the days employed', () => {
+  const r = lop({ year: 2026, month: 10, leftOn: '2026-10-10', leaves: [leave({ from: '2026-10-05', to: '2026-10-06' })] })
+  assert.deepEqual([r.afterLeaving, r.unpaidLeave, 30 - r.days], [20, 2, 8])
+})
+
 test('a member’s own rules override the organization’s, including "off"', () => {
   const rules = rulesFor(DEFAULT_SETTINGS, { countAbsences: false, halfDayHours: '5', weeklyOff: null })
   assert.deepEqual([rules.countAbsences, rules.halfDayHours, rules.weeklyOff], [false, 5, 'sat_sun'])

@@ -1,8 +1,9 @@
 // Payroll arithmetic, kept free of database access so it can be tested on its own.
 //
 // Loss of pay (LOP) for a month, in days:
-//   - before joining   calendar days of the month before the member's date of joining
-//   - after leaving    calendar days of the month after the member's last working day
+//   - before joining / after leaving
+//                      someone employed for part of the month is paid for the calendar days they were
+//                      employed, so these are 30 − those days (never below 0), whatever the month's length
 //   - unpaid leave     approved leave of a type the organization doesn't pay for, on working days
 //                      (a half day counts 0.5)
 //   - absent           working days with no check-in and no approved leave (half if a half-day
@@ -176,11 +177,14 @@ export const lossOfPay = ({ year, month, leaves, attendance, settings, today, tr
     }
   }
 
+  // Months aren't all 30 days long: even that out, so that 30 − these days = the days employed.
+  const uneven = DAYS_PER_MONTH - dayLop.length
+  if (result.afterLeaving) result.afterLeaving += uneven
+  else if (result.beforeJoining) result.beforeJoining += uneven
+
   if (result.beforeJoining) result.details.unshift({ date: joinedOn, kind: 'before_joining', days: result.beforeJoining })
   if (result.afterLeaving) result.details.push({ date: leftOn, kind: 'after_leaving', days: result.afterLeaving })
   result.details.sort((a, b) => a.date.localeCompare(b.date))
-  result.beforeJoining = Math.min(DAYS_PER_MONTH, result.beforeJoining)
-  result.afterLeaving = Math.min(DAYS_PER_MONTH, result.afterLeaving)
   const total = result.beforeJoining + result.afterLeaving + result.unpaidLeave + result.absent + result.shortDays + result.sandwiched
   result.days = round1(Math.min(DAYS_PER_MONTH, total))
   return result
