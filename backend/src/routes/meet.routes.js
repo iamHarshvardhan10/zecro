@@ -4,9 +4,8 @@ import env from '../config/env.js'
 import * as meet from '../controllers/meet.controller.js'
 import { requireAuth } from '../middleware/auth.js'
 import validate from '../middleware/validate.js'
-import { loadAuthUser } from '../services/auth.service.js'
+import { authenticate } from '../services/auth.service.js'
 import { MAX_CHUNK } from '../services/meet.service.js'
-import { verifyAuthToken } from '../utils/tokens.js'
 import {
   admitSchema,
   cancelSchema,
@@ -76,11 +75,8 @@ const byIp = (limit, minutes) =>
   rateLimit({ windowMs: minutes * 60 * 1000, limit, standardHeaders: 'draft-8', legacyHeaders: false, message: { message: 'Too many requests, please slow down' } })
 
 const optionalUser = async (req, res, next) => {
-  const userId = verifyAuthToken(req.cookies?.[env.COOKIE_NAME])
-  if (userId) {
-    const user = await loadAuthUser(userId).catch(() => null)
-    if (user?.isActive) req.user = user
-  }
+  const user = await authenticate(req.cookies?.[env.COOKIE_NAME]).catch(() => null)
+  if (user) req.user = user
   next()
 }
 

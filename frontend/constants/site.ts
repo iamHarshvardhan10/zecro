@@ -47,3 +47,10 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
     ],
   },
 ];
+
+/** Side panel of the forgot / reset password pages. */
+export const PASSWORD_ASIDE = {
+  title: "Back to work in a minute",
+  description: "Choose a new password and pick up where you left off.",
+  points: ["The link works once, for one hour", "Other devices are signed out", "Your work stays exactly as it was"],
+};

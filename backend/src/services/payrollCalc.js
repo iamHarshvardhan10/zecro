@@ -2,6 +2,7 @@
 //
 // Loss of pay (LOP) for a month, in days:
 //   - before joining   calendar days of the month before the member's date of joining
+//   - after leaving    calendar days of the month after the member's last working day
 //   - unpaid leave     approved leave of a type the organization doesn't pay for, on working days
 //                      (a half day counts 0.5)
 //   - absent           working days with no check-in and no approved leave (half if a half-day
@@ -12,7 +13,8 @@
 //                      that are both full days of loss of pay (e.g. absent Friday and Monday → Sat + Sun too)
 // Working days depend on the weekly off (weeklyOff) and the organization's holidays; both are paid. The weekly off, absences,
 // short-day hours and sandwich rule are the organization's unless the member has their own (rulesFor).
-// One day of pay is monthly gross ÷ 30; LOP never takes more than the gross.
+// One day of pay is monthly gross ÷ 30; LOP never takes more than the gross, and the other deductions
+// never take more than what's left after it, so net pay is never below zero.
 
 export const DAYS_PER_MONTH = 30
 
@@ -85,14 +87,16 @@ export const isWorkingDay = ({ iso, weekday }, weeklyOff = 'sat_sun', holidays =
  * @param today       ISO date in the organization's time zone (days from today on aren't counted absent)
  * @param trackingFrom ISO date of the organization's first check-in, or null if it never used attendance
  * @param joinedOn    ISO date of joining, or null
+ * @param leftOn      ISO last working day, or null
  * @param holidays    Set of ISO dates the organization is closed (paid, like a weekly off)
  */
-export const lossOfPay = ({ year, month, leaves, attendance, settings, today, trackingFrom, joinedOn, holidays }) => {
+export const lossOfPay = ({ year, month, leaves, attendance, settings, today, trackingFrom, joinedOn, leftOn, holidays }) => {
   const paid = new Set(settings.paidLeaveTypes)
   const shortMinutes = Number(settings.halfDayHours) * 60
   const result = {
     workingDays: 0,
     beforeJoining: 0,
+    afterLeaving: 0,
     unpaidLeave: 0,
     absent: 0,
     shortDays: 0,
@@ -100,14 +104,19 @@ export const lossOfPay = ({ year, month, leaves, attendance, settings, today, tr
     days: 0,
     details: [],
   }
-  // Per day: "off" (weekly off or holiday), "pre" (before joining) or the day's loss of pay (0, 0.5 or 1).
+  // Per day: "off" (weekly off or holiday), "out" (before joining or after leaving) or the day's loss of pay (0, 0.5 or 1).
   const dayLop = []
 
   for (const day of daysOfMonth(year, month)) {
     const { iso } = day
     if (joinedOn && iso < joinedOn) {
       result.beforeJoining += 1
-      dayLop.push({ iso, state: 'pre' })
+      dayLop.push({ iso, state: 'out' })
+      continue
+    }
+    if (leftOn && iso > leftOn) {
+      result.afterLeaving += 1
+      dayLop.push({ iso, state: 'out' })
       continue
     }
     if (!isWorkingDay(day, settings.weeklyOff, holidays)) {
@@ -168,9 +177,11 @@ export const lossOfPay = ({ year, month, leaves, attendance, settings, today, tr
   }
 
   if (result.beforeJoining) result.details.unshift({ date: joinedOn, kind: 'before_joining', days: result.beforeJoining })
+  if (result.afterLeaving) result.details.push({ date: leftOn, kind: 'after_leaving', days: result.afterLeaving })
   result.details.sort((a, b) => a.date.localeCompare(b.date))
   result.beforeJoining = Math.min(DAYS_PER_MONTH, result.beforeJoining)
-  const total = result.beforeJoining + result.unpaidLeave + result.absent + result.shortDays + result.sandwiched
+  result.afterLeaving = Math.min(DAYS_PER_MONTH, result.afterLeaving)
+  const total = result.beforeJoining + result.afterLeaving + result.unpaidLeave + result.absent + result.shortDays + result.sandwiched
   result.days = round1(Math.min(DAYS_PER_MONTH, total))
   return result
 }
@@ -179,10 +190,17 @@ export const lossOfPay = ({ year, month, leaves, attendance, settings, today, tr
 export const salarySlip = ({ components, amounts, lop }) => {
   const line = (c) => ({ key: c.key, label: c.label, amount: round2(Number(amounts?.[c.key]) || 0) })
   const earnings = components.filter((c) => c.type === 'earning').map(line)
-  const deductions = components.filter((c) => c.type === 'deduction').map(line)
   const gross = round2(earnings.reduce((s, e) => s + e.amount, 0))
   const dayRate = gross / DAYS_PER_MONTH
   const lopAmount = round2(Math.min(gross, dayRate * lop.days))
+  // Each deduction takes at most what the ones before it left.
+  let left = round2(gross - lopAmount)
+  const deductions = components.filter((c) => c.type === 'deduction').map((c) => {
+    const d = line(c)
+    d.amount = Math.min(d.amount, left)
+    left = round2(left - d.amount)
+    return d
+  })
   const componentDeductions = round2(deductions.reduce((s, d) => s + d.amount, 0))
   const totalDeductions = round2(componentDeductions + lopAmount)
   return {

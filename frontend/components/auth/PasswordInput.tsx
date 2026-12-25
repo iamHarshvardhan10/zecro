@@ -27,3 +27,6 @@ export function PasswordInput({ className, ...props }: Omit<ComponentProps<typeo
 }
 
 export const PASSWORD_HINT = "At least 8 characters, with a letter and a number.";
+
+/** The same rule as the backend's passwordField. */
+export const isStrongPassword = (v: string) => v.length >= 8 && /[A-Za-z]/.test(v) && /[0-9]/.test(v);

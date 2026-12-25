@@ -9,6 +9,7 @@ import { logActivity } from './activity.service.js'
 import { inr, postAppUpdate } from './connectApp.js'
 import { recordActivity } from './crm.service.js'
 import { renderFile } from './document.service.js'
+import { orgToday } from './hr.service.js'
 import {
   OUTSIDE_INDIA,
   balanceOf,
@@ -35,7 +36,8 @@ import { amountInWords, money } from './payrollCalc.js'
 const num = (d) => (d == null ? 0 : Number(d))
 export const isoDate = (d) => (d ? d.toISOString().slice(0, 10) : null)
 export const toDbDate = (iso) => (iso ? new Date(`${iso}T00:00:00Z`) : iso)
-export const todayIso = () => new Date().toISOString().slice(0, 10)
+/** Whole days from one ISO date to another. */
+export const daysBetween = (from, to) => Math.round((toDbDate(to) - toDbDate(from)) / 86400000)
 export const addDays = (iso, n) => isoDate(new Date(new Date(`${iso}T00:00:00Z`).getTime() + n * 86400000))
 export const longDate = (iso) =>
   iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : ''
@@ -73,15 +75,29 @@ export const updateSettings = async (req, data) => {
   return getSettings(req)
 }
 
-/** The next number in a financial year (INV/2026-27/0001), inside a transaction. */
+/**
+ * The next number in a financial year (INV/2026-27/0001), inside a transaction.
+ *
+ * The settings count the latest year used. Any other year (the first invoice of a new one, or one
+ * dated back into the last) continues from the numbers already given in it; dating back leaves the
+ * count of the latest year alone.
+ */
 const nextNumber = async (tx, organizationId, kind, dateIso) => {
   const fy = financialYear(dateIso)
   await tx.invoiceSettings.upsert({ where: { organizationId }, create: { ...DEFAULTS, organizationId }, update: {} })
   await tx.$queryRaw`SELECT id FROM "InvoiceSettings" WHERE "organizationId" = ${organizationId} FOR UPDATE`
   const s = await tx.invoiceSettings.findUnique({ where: { organizationId } })
   const [nKey, fyKey, prefix] = kind === 'cn' ? ['cnNextNumber', 'cnNumberFy', s.cnPrefix] : ['nextNumber', 'numberFy', s.prefix]
-  const n = s[fyKey] === fy ? s[nKey] : 1
-  await tx.invoiceSettings.update({ where: { organizationId }, data: { [nKey]: n + 1, [fyKey]: fy } })
+  let n = s[nKey]
+  if (s[fyKey] !== fy) {
+    const used = await (kind === 'cn' ? tx.creditNote : tx.invoice).findMany({
+      where: { organizationId, number: { contains: `${fy}/` } },
+      select: { number: true },
+    })
+    const given = used.map((u) => Number(new RegExp(`${fy}/(\\d+)$`).exec(u.number)?.[1] ?? 0))
+    n = given.reduce((max, g) => Math.max(max, g), 0) + 1
+  }
+  if (!s[fyKey] || fy >= s[fyKey]) await tx.invoiceSettings.update({ where: { organizationId }, data: { [nKey]: n + 1, [fyKey]: fy } })
   return `${prefix}${fy}/${String(n).padStart(4, '0')}`
 }
 
@@ -226,7 +242,7 @@ const renderDocument = async (organizationId, inv, { seller, buyer, settings }) 
     'org.address': seller.address,
     'org.phone': seller.phone ?? '',
     'org.website': seller.website ?? '',
-    today: longDate(todayIso()),
+    today: longDate(await orgToday(organizationId)),
     invoice_number: inv.number ?? 'DRAFT',
     invoice_date: longDate(isoDate(inv.issueDate)),
     due_date: longDate(isoDate(inv.dueDate)),
@@ -279,16 +295,16 @@ const include = {
   creditNotes: { include: { createdBy: { select: { id: true, name: true } } }, orderBy: { date: 'asc' } },
 }
 
-export const isOverdue = (inv) => ['sent', 'partially_paid'].includes(inv.status) && isoDate(inv.dueDate) < todayIso() && balanceOf(inv) > 0.005
-const daysOverdue = (inv) => (isOverdue(inv) ? Math.round((Date.now() - inv.dueDate.getTime()) / 86400000) : 0)
+// today: the organization's date (orgToday).
+export const isOverdue = (inv, today) => ['sent', 'partially_paid'].includes(inv.status) && isoDate(inv.dueDate) < today && balanceOf(inv) > 0.005
 
-export const summaryOut = (i) => ({
+export const summaryOut = (i, today) => ({
   id: i.id,
   number: i.number,
   title: i.title,
   status: i.status,
-  overdue: isOverdue(i),
-  daysOverdue: daysOverdue(i),
+  overdue: isOverdue(i, today),
+  daysOverdue: isOverdue(i, today) ? daysBetween(isoDate(i.dueDate), today) : 0,
   client: i.client ? { id: i.client.id, name: i.client.name } : null,
   issueDate: isoDate(i.issueDate),
   dueDate: isoDate(i.dueDate),
@@ -308,7 +324,7 @@ const detailOut = async (organizationId, i) => {
   const seller = i.seller ?? (await sellerOf(organizationId))
   const intra = isIntraState(seller.state, i.placeOfSupply)
   return {
-    ...summaryOut(i),
+    ...summaryOut(i, await orgToday(organizationId)),
     placeOfSupply: i.placeOfSupply,
     intra,
     items: i.items,
@@ -339,11 +355,24 @@ const detailOut = async (organizationId, i) => {
   }
 }
 
-export const findInvoice = async (organizationId, id) => {
-  const inv = await prisma.invoice.findFirst({ where: { id, organizationId }, include })
+export const findInvoice = async (organizationId, id, db = prisma) => {
+  const inv = await db.invoice.findFirst({ where: { id, organizationId }, include })
   if (!inv) throw new ApiError(404, 'Invoice not found')
   return inv
 }
+
+/**
+ * Runs work(tx, invoice) while nothing else can change the invoice, so what it checks (status,
+ * balance) still holds when it writes: two people, or a double click, take turns.
+ */
+const withInvoice = (organizationId, id, work) =>
+  prisma.$transaction(
+    async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${id} AND "organizationId" = ${organizationId} FOR UPDATE`
+      return work(tx, await findInvoice(organizationId, id, tx))
+    },
+    { maxWait: 10000, timeout: 20000 },
+  )
 
 export const get = async (req, id) => detailOut(req.orgId, await findInvoice(req.orgId, id))
 
@@ -353,9 +382,10 @@ export const list = async (req, q) => {
     include: { client: { include: { contacts: { select: { email: true, isPrimary: true, createdAt: true } } } }, recurring: { select: { id: true, title: true } } },
     orderBy: [{ issueDate: 'desc' }, { createdAt: 'desc' }],
   })
-  const invoices = rows.map(summaryOut)
-  const fyStart = `${financialYear(todayIso()).slice(0, 4)}-04-01`
-  const monthStart = `${todayIso().slice(0, 7)}-01`
+  const today = await orgToday(req.orgId)
+  const invoices = rows.map((i) => summaryOut(i, today))
+  const fyStart = `${financialYear(today).slice(0, 4)}-04-01`
+  const monthStart = `${today.slice(0, 7)}-01`
   const issued = invoices.filter((i) => ISSUED.includes(i.status))
   const payments = await prisma.invoicePayment.aggregate({
     where: { organizationId: req.orgId, date: { gte: toDbDate(monthStart) } },
@@ -404,7 +434,7 @@ export const createDraft = async (organizationId, userId, data, db = prisma) => 
   await checkLinks(organizationId, data)
   const [settings, seller] = await Promise.all([loadSettings(organizationId), sellerOf(organizationId)])
   const placeOfSupply = data.placeOfSupply ?? buyerOf(client).state ?? seller.state ?? OUTSIDE_INDIA
-  const issueDate = data.issueDate ?? todayIso()
+  const issueDate = data.issueDate ?? (await orgToday(organizationId))
   const p = priceInvoice(data.items, isIntraState(seller.state, placeOfSupply))
   return db.invoice.create({
     data: {
@@ -440,8 +470,8 @@ export const update = async (req, id, data) => {
   const seller = await sellerOf(req.orgId)
   const next = { ...inv, ...Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined)) }
   const p = priceInvoice(next.items, isIntraState(seller.state, next.placeOfSupply))
-  await prisma.invoice.update({
-    where: { id },
+  const { count } = await prisma.invoice.updateMany({
+    where: { id, status: 'draft' }, // it may have been issued meanwhile
     data: {
       clientId: next.clientId,
       projectId: next.projectId ?? null,
@@ -456,27 +486,28 @@ export const update = async (req, id, data) => {
       terms: next.terms ?? null,
     },
   })
+  if (!count) throw new ApiError(409, 'This invoice was just issued, so it can’t be changed. Make a credit note to correct it.')
   return get(req, id)
 }
 
 export const remove = async (req, id) => {
   const inv = await findInvoice(req.orgId, id)
   if (inv.status !== 'draft') throw new ApiError(409, 'Issued invoices are kept for your records. Cancel it with a credit note instead.')
-  await prisma.invoice.delete({ where: { id } })
+  const { count } = await prisma.invoice.deleteMany({ where: { id, status: 'draft' } })
+  if (!count) throw new ApiError(409, 'This invoice was just issued, so it can’t be deleted. Cancel it with a credit note instead.')
 }
 
 // ---------- Issuing & sending ----------
 
 /** Gives a draft its number and freezes its details. Returns the issued invoice (unchanged if already issued). */
 export const issue = async (organizationId, id) => {
-  const inv = await findInvoice(organizationId, id)
-  if (inv.status === 'cancelled') throw new ApiError(409, 'This invoice was cancelled')
-  if (inv.status !== 'draft') return inv
-  if (!inv.items.length) throw new ApiError(400, 'Add at least one item')
   const [settings, seller] = await Promise.all([loadSettings(organizationId), sellerOf(organizationId)])
-  if (!seller.state) throw new ApiError(400, 'Set your state (and GSTIN) in Invoices → Settings before issuing invoices')
-  const buyer = buyerOf(inv.client)
-  await prisma.$transaction(async (tx) => {
+  await withInvoice(organizationId, id, async (tx, inv) => {
+    if (inv.status === 'cancelled') throw new ApiError(409, 'This invoice was cancelled')
+    if (inv.status !== 'draft') return
+    if (!inv.items.length) throw new ApiError(400, 'Add at least one item')
+    if (!seller.state) throw new ApiError(400, 'Set your state (and GSTIN) in Invoices → Settings before issuing invoices')
+    const buyer = buyerOf(inv.client)
     const number = await nextNumber(tx, organizationId, 'inv', isoDate(inv.issueDate))
     const issued = { ...inv, number }
     const { priced, doc } = await renderDocument(organizationId, issued, { seller, buyer, settings })
@@ -601,16 +632,16 @@ const refreshTotals = async (tx, id) => {
 }
 
 export const addPayment = async (req, id, data) => {
-  const inv = await findInvoice(req.orgId, id)
-  if (!ISSUED.includes(inv.status)) throw new ApiError(409, inv.status === 'draft' ? 'Issue the invoice before recording a payment' : 'This invoice was cancelled')
-  const due = balanceOf(inv)
-  if (data.amount + (data.tds ?? 0) > due + 0.5) throw new ApiError(400, `Only ₹${money(due)} is due on ${inv.number}`)
-  await prisma.$transaction(async (tx) => {
+  const today = await orgToday(req.orgId)
+  const inv = await withInvoice(req.orgId, id, async (tx, inv) => {
+    if (!ISSUED.includes(inv.status)) throw new ApiError(409, inv.status === 'draft' ? 'Issue the invoice before recording a payment' : 'This invoice was cancelled')
+    const due = balanceOf(inv)
+    if (data.amount + (data.tds ?? 0) > due + 0.5) throw new ApiError(400, `Only ₹${money(due)} is due on ${inv.number}`)
     await tx.invoicePayment.create({
       data: {
         organizationId: req.orgId,
         invoiceId: id,
-        date: toDbDate(data.date ?? todayIso()),
+        date: toDbDate(data.date ?? today),
         amount: data.amount,
         tds: data.tds ?? 0,
         mode: data.mode,
@@ -620,6 +651,7 @@ export const addPayment = async (req, id, data) => {
       },
     })
     await refreshTotals(tx, id)
+    return inv
   })
   await recordActivity(req.orgId, {
     type: 'note',
@@ -641,8 +673,8 @@ export const addPayment = async (req, id, data) => {
 export const removePayment = async (req, paymentId) => {
   const pay = await prisma.invoicePayment.findFirst({ where: { id: paymentId, organizationId: req.orgId } })
   if (!pay) throw new ApiError(404, 'Payment not found')
-  await prisma.$transaction(async (tx) => {
-    await tx.invoicePayment.delete({ where: { id: paymentId } })
+  await withInvoice(req.orgId, pay.invoiceId, async (tx) => {
+    await tx.invoicePayment.deleteMany({ where: { id: paymentId } })
     await refreshTotals(tx, pay.invoiceId)
   })
   return get(req, pay.invoiceId)
@@ -655,18 +687,17 @@ export const removePayment = async (req, paymentId) => {
  * paid); otherwise the given items (a price correction, a returned part of the work).
  */
 export const createCreditNote = async (req, id, { reason, full, items, date }) => {
-  const inv = await findInvoice(req.orgId, id)
-  if (!ISSUED.includes(inv.status)) throw new ApiError(409, inv.status === 'draft' ? 'A draft can simply be changed or deleted' : 'This invoice was already cancelled')
-  const intra = isIntraState(inv.seller?.state, inv.placeOfSupply)
-  const p = priceInvoice(full ? inv.items : items, intra)
-  // Credit what remains: never more than the invoice total less earlier credits.
-  const room = round2(num(inv.total) - num(inv.creditedTotal))
-  const total = full ? room : p.total
-  if (total <= 0) throw new ApiError(400, 'Nothing left to credit on this invoice')
-  if (total > room + 0.5) throw new ApiError(400, `At most ₹${money(room)} can still be credited on ${inv.number}`)
-  const scale = full && p.total ? total / p.total : 1
-  const cnDate = date ?? todayIso()
-  const cn = await prisma.$transaction(async (tx) => {
+  const cnDate = date ?? (await orgToday(req.orgId))
+  const [cn, inv] = await withInvoice(req.orgId, id, async (tx, inv) => {
+    if (!ISSUED.includes(inv.status)) throw new ApiError(409, inv.status === 'draft' ? 'A draft can simply be changed or deleted' : 'This invoice was already cancelled')
+    const intra = isIntraState(inv.seller?.state, inv.placeOfSupply)
+    const p = priceInvoice(full ? inv.items : items, intra)
+    // Credit what remains: never more than the invoice total less earlier credits.
+    const room = round2(num(inv.total) - num(inv.creditedTotal))
+    const total = full ? room : p.total
+    if (total <= 0) throw new ApiError(400, 'Nothing left to credit on this invoice')
+    if (total > room + 0.5) throw new ApiError(400, `At most ₹${money(room)} can still be credited on ${inv.number}`)
+    const scale = full && p.total ? total / p.total : 1
     const number = await nextNumber(tx, req.orgId, 'cn', cnDate)
     const note = await tx.creditNote.create({
       data: {
@@ -685,7 +716,7 @@ export const createCreditNote = async (req, id, { reason, full, items, date }) =
       },
     })
     await refreshTotals(tx, id)
-    return note
+    return [note, inv]
   })
   logActivity({ organizationId: req.orgId, actorId: req.user.id, action: `issued credit note ${cn.number} against`, target: inv.number })
   return get(req, id)
@@ -754,7 +785,7 @@ export const publicView = async (token, { record }) => {
     number: inv.number,
     title: inv.title,
     status: inv.status,
-    overdue: isOverdue(inv),
+    overdue: isOverdue(inv, await orgToday(inv.organizationId)),
     seller: { name: inv.seller?.legalName, bank: inv.seller?.bank ?? null },
     client: inv.client.name,
     issueDate: isoDate(inv.issueDate),

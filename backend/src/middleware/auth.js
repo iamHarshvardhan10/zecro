@@ -1,7 +1,6 @@
 import env from '../config/env.js'
 import { ALL_PERMISSIONS } from '../config/permissions.js'
-import { loadAuthUser } from '../services/auth.service.js'
-import { verifyAuthToken } from '../utils/tokens.js'
+import { authenticate } from '../services/auth.service.js'
 import ApiError from '../utils/ApiError.js'
 
 const readToken = (req) => {
@@ -12,14 +11,11 @@ const readToken = (req) => {
 }
 
 // Loads the user on every request (from Redis when cached). Role/permission changes,
-// deactivation and removal clear the cached entries, so they still take effect
+// password changes, deactivation and removal clear the cached entries, so they still take effect
 // on the next request. Sets req.user, req.org, req.permissions.
 export const requireAuth = async (req, res, next) => {
-  const userId = verifyAuthToken(readToken(req))
-  if (!userId) throw new ApiError(401, 'Not authenticated')
-
-  const user = await loadAuthUser(userId)
-  if (!user || !user.isActive) throw new ApiError(401, 'Not authenticated')
+  const user = await authenticate(readToken(req))
+  if (!user) throw new ApiError(401, 'Not authenticated')
 
   req.user = user
   req.org = user.organization

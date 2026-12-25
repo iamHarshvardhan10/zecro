@@ -5,10 +5,12 @@ import ApiError from '../utils/ApiError.js'
 import { DEFAULT_PAGE } from '../utils/documentHtml.js'
 import { logActivity } from './activity.service.js'
 import { renderFile } from './document.service.js'
+import { dayIn, orgToday } from './hr.service.js'
 import { balanceOf, round2 } from './invoiceCalc.js'
 import {
   billingEmails,
   createDraft,
+  daysBetween,
   findInvoice,
   invoiceLink,
   isOverdue,
@@ -19,7 +21,6 @@ import {
   pdfOf,
   sendOne,
   toDbDate,
-  todayIso,
 } from './invoice.service.js'
 import { money } from './payrollCalc.js'
 
@@ -95,12 +96,12 @@ const BUCKETS = [
   ['d90plus', 'Over 90 days', (d) => d > 90],
 ]
 
-const ageing = (invoices) => {
+const ageing = (invoices, today) => {
   const out = Object.fromEntries(BUCKETS.map(([k]) => [k, 0]))
   for (const i of invoices) {
     const bal = balanceOf(i)
     if (bal <= 0.005 || !['sent', 'partially_paid'].includes(i.status)) continue
-    const days = Math.floor((Date.now() - i.dueDate.getTime()) / 86400000)
+    const days = daysBetween(isoDate(i.dueDate), today)
     const [key] = BUCKETS.find(([, , test]) => test(days))
     out[key] = round2(out[key] + bal)
   }
@@ -109,6 +110,7 @@ const ageing = (invoices) => {
 
 /** Every client with issued invoices: invoiced, received, outstanding and ageing. */
 export const clientsSummary = async (req) => {
+  const today = await orgToday(req.orgId)
   const invoices = await prisma.invoice.findMany({
     where: { organizationId: req.orgId, status: { in: ['sent', 'partially_paid', 'paid'] } },
     include: { client: { select: { id: true, name: true, email: true, contacts: { select: { email: true, isPrimary: true } } } } },
@@ -128,9 +130,9 @@ export const clientsSummary = async (req) => {
         invoiced: round2(list.reduce((s, i) => s + num(i.total), 0)),
         received: round2(list.reduce((s, i) => s + num(i.amountPaid) + num(i.tdsTotal), 0)),
         outstanding: round2(list.reduce((s, i) => s + Math.max(0, balanceOf(i)), 0)),
-        overdue: round2(list.filter(isOverdue).reduce((s, i) => s + balanceOf(i), 0)),
+        overdue: round2(list.filter((i) => isOverdue(i, today)).reduce((s, i) => s + balanceOf(i), 0)),
         openInvoices: list.filter((i) => balanceOf(i) > 0.005).length,
-        ageing: ageing(list),
+        ageing: ageing(list, today),
       }
     })
     .sort((a, b) => b.outstanding - a.outstanding)
@@ -140,7 +142,8 @@ export const clientsSummary = async (req) => {
 export const statement = async (req, clientId, { from, to }) => {
   const client = await prisma.client.findFirst({ where: { id: clientId, organizationId: req.orgId }, include: { contacts: true } })
   if (!client) throw new ApiError(404, 'Client not found')
-  const end = to ?? todayIso()
+  const today = await orgToday(req.orgId)
+  const end = to ?? today
   const start = from ?? `${Number(end.slice(0, 4)) - (Number(end.slice(5, 7)) >= 4 ? 0 : 1)}-04-01` // financial year start
   const invoices = await prisma.invoice.findMany({
     where: { organizationId: req.orgId, clientId, status: { in: ['sent', 'partially_paid', 'paid', 'cancelled'] }, number: { not: null } },
@@ -173,8 +176,8 @@ export const statement = async (req, clientId, { from, to }) => {
     opening,
     closing: running,
     rows,
-    openInvoices: open.map((i) => ({ id: i.id, number: i.number, issueDate: isoDate(i.issueDate), dueDate: isoDate(i.dueDate), total: num(i.total), balance: balanceOf(i), overdue: isOverdue(i) })),
-    ageing: ageing(invoices),
+    openInvoices: open.map((i) => ({ id: i.id, number: i.number, issueDate: isoDate(i.issueDate), dueDate: isoDate(i.dueDate), total: num(i.total), balance: balanceOf(i), overdue: isOverdue(i, today) })),
+    ageing: ageing(invoices, today),
   }
 }
 
@@ -257,12 +260,17 @@ export const sendStatement = async (req, clientId, { to, message }) => {
 
 const STEP_MONTHS = { monthly: 1, quarterly: 3, half_yearly: 6, yearly: 12 }
 
-/** The same day n months later (31 Jan + 1 month → 28/29 Feb). */
-export const addMonths = (iso, n) => {
-  const [y, m, d] = iso.split('-').map(Number)
+const dayOf = (iso) => Number(iso.slice(8, 10))
+
+/**
+ * n months later, on the given day of the month or the last one of a shorter month:
+ * 31 Jan + 1 month → 28 Feb, and 28 Feb + 1 month on day 31 → 31 Mar.
+ */
+export const addMonths = (iso, n, day = dayOf(iso)) => {
+  const [y, m] = iso.split('-').map(Number)
   const t = new Date(Date.UTC(y, m - 1 + n, 1))
   const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate()
-  t.setUTCDate(Math.min(d, last))
+  t.setUTCDate(Math.min(day, last))
   return isoDate(t)
 }
 
@@ -300,19 +308,22 @@ const findRecurring = async (req, id) => {
 export const createRecurring = async (req, data) => {
   if (!(await prisma.client.findFirst({ where: { id: data.clientId, organizationId: req.orgId } }))) throw new ApiError(400, 'That client no longer exists')
   const r = await prisma.recurringInvoice.create({
-    data: { ...data, nextDate: toDbDate(data.nextDate), endDate: toDbDate(data.endDate ?? null), organizationId: req.orgId, createdById: req.user.id },
+    data: { ...data, nextDate: toDbDate(data.nextDate), dayOfMonth: dayOf(data.nextDate), endDate: toDbDate(data.endDate ?? null), organizationId: req.orgId, createdById: req.user.id },
     include: recurringInclude,
   })
   return recurringOut(r)
 }
 
 export const updateRecurring = async (req, id, data) => {
-  await findRecurring(req, id)
+  const current = await findRecurring(req, id)
+  // The form sends every field: only a date that really changed sets a new day of the month.
+  const moved = data.nextDate && data.nextDate !== isoDate(current.nextDate)
   const r = await prisma.recurringInvoice.update({
     where: { id },
     data: {
       ...data,
       ...(data.nextDate ? { nextDate: toDbDate(data.nextDate) } : {}),
+      ...(moved ? { dayOfMonth: dayOf(data.nextDate) } : {}),
       ...(data.endDate !== undefined ? { endDate: toDbDate(data.endDate) } : {}),
     },
     include: recurringInclude,
@@ -325,16 +336,15 @@ export const removeRecurring = async (req, id) => {
   await prisma.recurringInvoice.delete({ where: { id } })
 }
 
-/** Makes one invoice from a schedule and moves it to the next date. Claims the date first. */
+/**
+ * Makes one invoice from a schedule and moves it to the next date, both or neither: if the invoice
+ * can't be made, the date stays due and the next run tries again.
+ */
 const runSchedule = async (r, today, actor) => {
-  const next = addMonths(isoDate(r.nextDate), STEP_MONTHS[r.frequency])
+  const day = r.dayOfMonth ?? dayOf(isoDate(r.nextDate))
+  const next = addMonths(isoDate(r.nextDate), STEP_MONTHS[r.frequency], day)
   const ended = r.endDate && next > isoDate(r.endDate)
-  const { count } = await prisma.recurringInvoice.updateMany({
-    where: { id: r.id, nextDate: r.nextDate, active: true },
-    data: { nextDate: toDbDate(next), lastRunAt: new Date(), ...(ended ? { active: false } : {}) },
-  })
-  if (!count) return null // another server already did it
-  const inv = await createDraft(r.organizationId, r.createdById, {
+  const draft = {
     clientId: r.clientId,
     projectId: r.projectId,
     recurringId: r.id,
@@ -343,7 +353,18 @@ const runSchedule = async (r, today, actor) => {
     issueDate: isoDate(r.nextDate) < today ? today : isoDate(r.nextDate),
     dueDays: r.dueDays,
     notes: r.notes ?? undefined,
-  })
+  }
+  const inv = await prisma.$transaction(
+    async (tx) => {
+      const { count } = await tx.recurringInvoice.updateMany({
+        where: { id: r.id, nextDate: r.nextDate, active: true },
+        data: { nextDate: toDbDate(next), dayOfMonth: day, lastRunAt: new Date(), ...(ended ? { active: false } : {}) },
+      })
+      return count ? createDraft(r.organizationId, r.createdById, draft, tx) : null
+    },
+    { maxWait: 10000, timeout: 20000 },
+  )
+  if (!inv) return null // another server already did it
   if (r.autoSend && actor) {
     try {
       await sendOne(actor, inv.id)
@@ -358,7 +379,7 @@ const runSchedule = async (r, today, actor) => {
 export const runRecurringNow = async (req, id) => {
   const r = await findRecurring(req, id)
   if (!r.active) throw new ApiError(409, 'This schedule is paused')
-  const invoiceId = await runSchedule(r, todayIso(), r.autoSend ? req : null)
+  const invoiceId = await runSchedule(r, await orgToday(req.orgId), r.autoSend ? req : null)
   return { invoiceId, recurring: recurringOut(await prisma.recurringInvoice.findUnique({ where: { id }, include: recurringInclude })) }
 }
 
@@ -374,68 +395,82 @@ const actorFor = async (organizationId, userId) => {
   return { orgId: organizationId, org, user, permissions: new Set() }
 }
 
+const sendReminder = async (inv, { settings: s, organization, today, now }) => {
+  const days = s?.reminderDays ?? [3, 10, 20]
+  if (s && !s.remindersOn) return false
+  if (balanceOf(inv) <= 0.005 || inv.reminderCount >= days.length) return false
+  const late = daysBetween(isoDate(inv.dueDate), today)
+  if (late < days[inv.reminderCount]) return false
+  // At most one reminder a day.
+  if (inv.lastReminderAt && now.getTime() - inv.lastReminderAt.getTime() < 20 * 3600000) return false
+  const to = billingEmails(inv.client)
+  const file = to.length ? await pdfOf(inv.organizationId, inv) : null
+  // Each step once: claimed when everything is ready to send, so a failed PDF is tried again.
+  const { count } = await prisma.invoice.updateMany({
+    where: { id: inv.id, reminderCount: inv.reminderCount },
+    data: { reminderCount: inv.reminderCount + 1, lastReminderAt: now },
+  })
+  if (!count || !file) return false
+  const sender = inv.createdById ? await prisma.user.findUnique({ where: { id: inv.createdById } }) : null
+  const email = reminderEmail({
+    organizationName: organization.name,
+    senderName: sender?.name ?? organization.name,
+    senderEmail: sender?.email ?? s?.email ?? '',
+    number: inv.number,
+    balance: balanceOf(inv),
+    dueDate: longDate(isoDate(inv.dueDate)),
+    daysOverdue: late,
+    link: invoiceLink(inv.token),
+    bank: inv.seller?.bank,
+    filename: file.filename,
+  })
+  return sendMail({
+    to: to.join(', '),
+    fromName: organization.name,
+    ...(sender?.email ? { replyTo: sender.email } : {}),
+    attachments: [{ filename: file.filename, content: file.content, contentType: file.contentType }],
+    ...email,
+  })
+}
+
 export const runInvoiceJob = async (now = new Date()) => {
-  const today = now.toISOString().slice(0, 10)
   let created = 0
   let reminded = 0
+  const organizations = new Map((await prisma.organization.findMany({ select: { id: true, name: true, timeZone: true } })).map((o) => [o.id, o]))
+  const todayOf = (organizationId) => dayIn(organizations.get(organizationId).timeZone, now)
+  // Time zones are at most a day ahead of UTC: fetch up to tomorrow, then go by each organization's date.
+  const tomorrow = toDbDate(isoDate(new Date(now.getTime() + 86400000)))
 
   // Recurring invoices due today (or missed while the server was down).
-  const due = await prisma.recurringInvoice.findMany({ where: { active: true, nextDate: { lte: toDbDate(today) } } })
+  const due = await prisma.recurringInvoice.findMany({ where: { active: true, nextDate: { lte: tomorrow } } })
   for (const r of due) {
-    if (r.endDate && isoDate(r.nextDate) > isoDate(r.endDate)) {
-      await prisma.recurringInvoice.update({ where: { id: r.id }, data: { active: false } })
-      continue
+    try {
+      const today = todayOf(r.organizationId)
+      if (isoDate(r.nextDate) > today) continue
+      if (r.endDate && r.nextDate > r.endDate) {
+        await prisma.recurringInvoice.update({ where: { id: r.id }, data: { active: false } })
+        continue
+      }
+      const actor = r.autoSend ? await actorFor(r.organizationId, r.createdById) : null
+      if (await runSchedule(r, today, actor)) created++
+    } catch (err) {
+      console.error(`[invoices] recurring ${r.id} failed, will try again:`, err.message)
     }
-    const actor = r.autoSend ? await actorFor(r.organizationId, r.createdById) : null
-    if (await runSchedule(r, today, actor)) created++
   }
 
   // Overdue reminders to clients, at the organization's days after the due date.
   const settingsByOrg = new Map((await prisma.invoiceSettings.findMany()).map((s) => [s.organizationId, s]))
   const overdue = await prisma.invoice.findMany({
-    where: { status: { in: ['sent', 'partially_paid'] }, dueDate: { lt: toDbDate(today) } },
+    where: { status: { in: ['sent', 'partially_paid'] }, dueDate: { lt: tomorrow } },
     include: { client: { include: { contacts: true } } },
   })
   for (const inv of overdue) {
-    const s = settingsByOrg.get(inv.organizationId)
-    const days = s?.reminderDays ?? [3, 10, 20]
-    if (s && !s.remindersOn) continue
-    if (balanceOf(inv) <= 0.005 || inv.reminderCount >= days.length) continue
-    const late = Math.floor((now.getTime() - inv.dueDate.getTime()) / 86400000)
-    if (late < days[inv.reminderCount]) continue
-    // At most one reminder a day, and each step once (claimed before sending).
-    if (inv.lastReminderAt && now.getTime() - inv.lastReminderAt.getTime() < 20 * 3600000) continue
-    const { count } = await prisma.invoice.updateMany({
-      where: { id: inv.id, reminderCount: inv.reminderCount },
-      data: { reminderCount: inv.reminderCount + 1, lastReminderAt: now },
-    })
-    if (!count) continue
-    const to = billingEmails(inv.client)
-    if (!to.length) continue
-    const org = await prisma.organization.findUnique({ where: { id: inv.organizationId } })
-    const file = await pdfOf(inv.organizationId, inv)
-    const sender = inv.createdById ? await prisma.user.findUnique({ where: { id: inv.createdById } }) : null
-    const email = reminderEmail({
-      organizationName: org.name,
-      senderName: sender?.name ?? org.name,
-      senderEmail: sender?.email ?? s?.email ?? '',
-      number: inv.number,
-      balance: balanceOf(inv),
-      dueDate: longDate(isoDate(inv.dueDate)),
-      daysOverdue: late,
-      link: invoiceLink(inv.token),
-      bank: inv.seller?.bank,
-      filename: file.filename,
-    })
-    const ok = await sendMail({
-      to: to.join(', '),
-      fromName: org.name,
-      ...(sender?.email ? { replyTo: sender.email } : {}),
-      attachments: [{ filename: file.filename, content: file.content, contentType: file.contentType }],
-      ...email,
-    })
-    if (ok) reminded++
+    try {
+      const context = { settings: settingsByOrg.get(inv.organizationId), organization: organizations.get(inv.organizationId), today: todayOf(inv.organizationId), now }
+      if (await sendReminder(inv, context)) reminded++
+    } catch (err) {
+      console.error(`[invoices] reminder for ${inv.id} failed:`, err.message)
+    }
   }
   return { created, reminded }
 }
-

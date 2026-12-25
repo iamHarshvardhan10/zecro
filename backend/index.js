@@ -66,8 +66,8 @@ if (!env.REDIS_URL) {
 
 if (env.isProduction && !env.CLIENT_IP_HEADER && !env.TRUST_PROXY_HOPS) {
   console.warn(
-    'Attendance: neither CLIENT_IP_HEADER nor TRUST_PROXY_HOPS is set, so members’ real IP addresses ' +
-      'cannot be seen and office-network check-ins are turned off.',
+    'Neither CLIENT_IP_HEADER nor TRUST_PROXY_HOPS is set, so visitors’ real IP addresses cannot be seen: ' +
+      'office-network check-ins are turned off, and all visitors share one login / signup limit.',
   )
 }
 

@@ -61,7 +61,7 @@ export type SalaryRow = {
 
 export type LopDetail = {
   date: string;
-  kind: "before_joining" | "unpaid_leave" | "absent" | "short_day" | "sandwiched_off";
+  kind: "before_joining" | "after_leaving" | "unpaid_leave" | "absent" | "short_day" | "sandwiched_off";
   days: number;
 };
 
@@ -81,6 +81,7 @@ export type SlipPreview = {
   lop: {
     workingDays: number;
     beforeJoining: number;
+    afterLeaving: number;
     unpaidLeave: number;
     absent: number;
     shortDays: number;

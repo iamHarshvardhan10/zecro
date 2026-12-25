@@ -416,6 +416,7 @@ function LopDialog({ row, onOpenChange }: { row: RunRow | null; onOpenChange: (o
                   ["Short days", p.lop.shortDays],
                   ["Weekly offs and holidays (sandwich)", p.lop.sandwiched],
                   ["Before joining", p.lop.beforeJoining],
+                  ["After leaving", p.lop.afterLeaving],
                 ] as const
               ).map(([label, value]) => (
                 <div key={label} className="rounded-lg bg-surface px-3 py-2">

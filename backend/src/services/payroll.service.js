@@ -145,11 +145,18 @@ const memberSelect = {
   email: true,
   profile: { select: { designation: true, department: true, dateOfJoining: true } },
   salary: true,
+  employment: { select: { lastWorkingDay: true } },
 }
 
-const listMembers = (organizationId, userIds) =>
+// workedSince: also members whose login is off but whose last working day is on or after this date,
+// so their final month can still be paid.
+const listMembers = (organizationId, { userIds, workedSince } = {}) =>
   prisma.user.findMany({
-    where: { organizationId, isActive: true, ...(userIds ? { id: { in: userIds } } : {}) },
+    where: {
+      organizationId,
+      OR: [{ isActive: true }, ...(workedSince ? [{ employment: { lastWorkingDay: { gte: workedSince } } }] : [])],
+      ...(userIds ? { id: { in: userIds } } : {}),
+    },
     select: memberSelect,
     orderBy: { name: 'asc' },
   })
@@ -228,10 +235,10 @@ export const setSalary = async (req, userId, data) => {
 const loadMonth = async (req, year, month, userIds) => {
   const start = new Date(Date.UTC(year, month - 1, 1))
   const end = new Date(Date.UTC(year, month, 0))
-  const [settings, org, members, leaves, attendance, firstCheckIn, payslips, holidays] = await Promise.all([
+  const [settings, org, allMembers, leaves, attendance, firstCheckIn, payslips, holidays] = await Promise.all([
     loadSettings(req.orgId),
     prisma.organization.findUnique({ where: { id: req.orgId } }),
-    listMembers(req.orgId, userIds),
+    listMembers(req.orgId, { userIds, workedSince: start }),
     prisma.leaveRequest.findMany({
       where: { organizationId: req.orgId, status: 'approved', from: { lte: end }, to: { gte: start }, ...(userIds ? { userId: { in: userIds } } : {}) },
       select: { userId: true, type: true, duration: true, from: true, to: true },
@@ -246,15 +253,17 @@ const loadMonth = async (req, year, month, userIds) => {
     }),
     holidaysBetween(req.orgId, isoDate(start), isoDate(end)),
   ])
+  const slips = new Map(payslips.map((p) => [p.userId, p]))
   return {
     year,
     month,
     settings,
     org,
-    members,
+    // Not those who left before the month, unless a slip was already made for them.
+    members: allMembers.filter((m) => !m.employment?.lastWorkingDay || m.employment.lastWorkingDay >= start || slips.has(m.id)),
     leaves,
     attendance,
-    payslips: new Map(payslips.map((p) => [p.userId, p])),
+    payslips: slips,
     today: dayIn(org.timeZone),
     trackingFrom: isoDate(firstCheckIn._min.date),
     holidays,
@@ -283,6 +292,7 @@ const computeFor = (ctx, member) => {
     today: ctx.today,
     trackingFrom: ctx.trackingFrom,
     joinedOn: isoDate(member.profile?.dateOfJoining),
+    leftOn: isoDate(member.employment?.lastWorkingDay),
     holidays: ctx.holidays,
   })
   return salarySlip({ components: ctx.settings.components, amounts: member.salary.amounts, lop })
@@ -388,7 +398,7 @@ const slipValues = (ctx, member, slip, sender) => {
 export const generate = async (req, { userId, year, month }) => {
   const ctx = await loadMonth(req, year, month, [userId])
   const member = ctx.members[0]
-  if (!member) throw new ApiError(404, 'Member not found')
+  if (!member) throw new ApiError(404, 'Member not found, or they left before this month')
   const slip = computeFor(ctx, member)
   if (!slip) throw new ApiError(400, `Set ${member.name}’s salary first`)
   if (!ctx.settings.templateId) throw new ApiError(400, 'Choose the salary slip template in Payroll settings first')

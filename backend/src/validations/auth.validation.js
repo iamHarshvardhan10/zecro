@@ -21,6 +21,18 @@ export const registerSchema = z.object({
   planCode: z.string().trim().toLowerCase().default('free'),
 })
 
+export const forgotPasswordSchema = z.object({ email: emailField })
+
+export const resetPasswordSchema = z.object({
+  token: z.string({ error: 'This reset link isn’t valid' }).min(1, 'This reset link isn’t valid').max(1000, 'This reset link isn’t valid'),
+  password: passwordField,
+})
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string({ error: 'Enter your current password' }).min(1, 'Enter your current password').max(200),
+  newPassword: passwordField,
+})
+
 export const loginSchema = z.object({
   email: emailField,
   password: z.string({ error: 'Password is required' }).min(1, 'Password is required').max(200),

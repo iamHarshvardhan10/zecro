@@ -14,6 +14,7 @@ import { BillingSettings } from "./BillingSettings";
 import { CompanySettings } from "./CompanySettings";
 import { ConnectIntegration } from "./ConnectIntegration";
 import { NotificationSettings } from "./NotificationSettings";
+import { PasswordSettings } from "./PasswordSettings";
 import { ProfileSettings } from "./ProfileSettings";
 import { RolesSettings } from "./RolesSettings";
 import { TeamSettings } from "./TeamSettings";
@@ -56,8 +57,9 @@ export function SettingsView() {
         ))}
       </TabsList>
 
-      <TabsContent value="profile">
+      <TabsContent value="profile" className="space-y-6">
         <ProfileSettings />
+        <PasswordSettings />
       </TabsContent>
       <TabsContent value="general">
         <CompanySettings />

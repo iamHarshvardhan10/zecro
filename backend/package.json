@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --import ./test/setup.js --test \"test/*.test.js\"",
+    "test:db": "node --import ./test/setup.js --test \"test/db/*.test.js\"",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
@@ -33,7 +34,6 @@
     "ioredis": "^6.2.0",
     "jsonwebtoken": "^9.0.3",
     "nodemailer": "^10.6.6",
-    "nodemon": "^3.1.14",
     "pg": "^8.23.1",
     "puppeteer": "^26.3.0",
     "sanitize-html": "^2.19.0",
@@ -41,6 +41,21 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "nodemon": "^3.1.14",
     "prisma": "^7.10.1"
+  },
+  "overrides": {
+    "effect": "^3.22.6",
+    "mysql2": "^3.27.0",
+    "exceljs": {
+      "unzipper": "^0.12.5",
+      "uuid": "^11.1.1"
+    },
+    "@turbodocx/html-to-docx": {
+      "htmlparser2": "^12.0.0"
+    },
+    "nodemon": {
+      "minimatch": "^11.0.23"
+    }
   }
 }

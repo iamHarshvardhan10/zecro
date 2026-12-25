@@ -834,6 +834,7 @@ model RecurringInvoice {
   items          Json
   frequency      InvoiceFrequency @default(monthly)
   nextDate       DateTime         @db.Date // the next invoice's date
+  dayOfMonth     Int? // the day it was set up for: the 31st comes back after a shorter month
   endDate        DateTime?        @db.Date
   dueDays        Int              @default(15)
   autoSend       Boolean          @default(false) // email it straight away, or leave a draft to check

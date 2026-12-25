@@ -33,6 +33,7 @@ export const WEEKLY_OFF_SHORT: Record<WeeklyOff, string> = {
 
 export const LOP_KIND_LABELS: Record<LopDetail["kind"], string> = {
   before_joining: "Before joining",
+  after_leaving: "After the last working day",
   unpaid_leave: "Unpaid leave",
   absent: "Absent (no check-in)",
   short_day: "Short day",

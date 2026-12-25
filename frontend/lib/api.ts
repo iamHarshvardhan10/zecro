@@ -253,6 +253,10 @@ export const api = {
   register: (input: RegisterInput) => request<Session>("POST", "/auth/register", input),
   login: (email: string, password: string) => request<Session>("POST", "/auth/login", { email, password }),
   logout: () => request<{ message: string }>("POST", "/auth/logout"),
+  forgotPassword: (email: string) => request<{ message: string }>("POST", "/auth/forgot-password", { email }),
+  resetPassword: (token: string, password: string) => request<{ message: string }>("POST", "/auth/reset-password", { token, password }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<Session>("POST", "/auth/change-password", { currentPassword, newPassword }),
   me: () => request<Session>("GET", "/auth/me"),
 
   // Overview (sections depend on the member's permissions)

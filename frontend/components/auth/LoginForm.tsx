@@ -61,6 +61,9 @@ export function LoginForm() {
           className={AUTH_INPUT}
         />
       </FormField>
+      <Link href="/forgot-password" className="justify-self-start text-xs text-ink underline underline-offset-4">
+        Forgot password?
+      </Link>
       <CtaButton type="submit" loading={submitting} disabled={!email || !password} className="mt-2 w-full sm:w-auto sm:justify-self-start">
         Log in
       </CtaButton>
